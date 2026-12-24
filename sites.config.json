@@ -1,0 +1,13 @@
+{
+  "repo": "https://github.com/yashvishah1706/second-look",
+  "live": {
+    "bank": "https://fernhill-savings-demo.onrender.com",
+    "carrier": "https://larkline-mobile-demo.onrender.com",
+    "second-look": "https://second-look-demo.onrender.com"
+  },
+  "local": {
+    "bank": "http://127.0.0.1:8080",
+    "carrier": "http://localhost:8081",
+    "second-look": "http://localhost:8083"
+  }
+}

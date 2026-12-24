@@ -1,0 +1,5 @@
+Second Look
+runtime/ and tools/scripts, tools/templates: from cognizant-ai-labs/agentic-web (Apache 2.0), unchanged. runtime/ is based on nsdeploy (Apache 2.0).
+shared/assistant-mount.js and shared/chat-follow.js: adapted from the same repository's examples.
+shared/qrcode.js: QR Code Generator, Copyright (c) 2009 Kazuhiko Arase (MIT).
+shared/fonts: Atkinson Hyperlegible Next and Red Hat Display (SIL Open Font License 1.1).

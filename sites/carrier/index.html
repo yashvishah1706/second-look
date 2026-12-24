@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: %%LOCAL%%; frame-src 'self' %%FRAMES%%; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>Larkline Mobile (demo)</title>
+    <meta name="description" content="A made-up phone company that tells a bank yes or no when asked if a number moved to a new SIM.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared/base.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="agent-manifest" href="agent-manifest.json">
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="demo">Demo. Larkline Mobile and its lines are made up.</p>
+    <header><strong class="brand">Larkline Mobile</strong></header>
+    <main>
+      <h1>Your bank asks us one question. We say yes or no.</h1>
+      <p class="lead">“Did this number move to a new SIM in the last 7 days?” If it did, someone else may be getting your calls and codes.</p>
+      <section aria-labelledby="lines-title"><h2 id="lines-title">What we know, and what the bank sees</h2>
+        <div class="scroll"><table><thead><tr><th scope="col">Demo line</th><th scope="col">Last moved</th><th scope="col">The bank sees</th></tr></thead><tbody id="lines"></tbody></table></div>
+        <p>The bank never gets the date, the shop or anything else. We sign each answer, so the bank can tell it came from us and was not changed on the way.</p>
+      </section>
+      <section aria-labelledby="help-title"><h2 id="help-title">Phone suddenly has no service?</h2>
+        <ol><li>Call us from another phone and ask us to lock your number.</li><li>Call your bank on the number printed on your card.</li><li>Change your email password first, then the others.</li></ol>
+      </section>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask about your number</h2>
+      <p>It explains SIM swaps, what to do about one, and what a bank can learn from us.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose. Everything here is made up, so please don't type real bank details.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+    </main>
+    <footer>See it in use at <a href="%%BANK%%/">Fernhill Savings</a>. <a href="%%REPO%%">See the code</a>.</footer>
+  </body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: %%LOCAL%%; frame-src 'self' %%FRAMES%%; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>Second Look</title>
+    <meta name="description" content="Someone you trust checks a worrying payment before the money leaves.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared/base.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="agent-manifest" href="agent-manifest.json">
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header><strong class="brand">Second Look</strong></header>
+    <main>
+      <h1>Scammers say “don’t tell anyone.” So we ask someone.</h1>
+      <p class="lead">When a bank holds a worrying payment, Second Look puts it in front of a person the payer already trusts, before the money leaves.</p>
+      <p><a class="button" href="%%BANK%%/">Try it at the demo bank</a></p>
+      <section aria-labelledby="how"><h2 id="how">How it goes</h2>
+        <ol class="steps">
+          <li><b>Pair once.</b> Your trusted person scans a code with their phone, before any trouble.</li>
+          <li><b>Get the link.</b> The bank holds a payment. You send them its link.</li>
+          <li><b>Talk.</b> Their phone shows the payment and the questions to ask you.</li>
+          <li><b>Read out 8 digits.</b> The code says yes or no to that exact payment. Change the amount or the account, and it stops working.</li>
+        </ol>
+      </section>
+      <section aria-labelledby="try-title"><h2 id="try-title">What should I ask them?</h2>
+        <form id="try"><label>What were they told the money is for? <input name="reason" maxlength="200" required placeholder="My computer has a virus and support needs payment"></label>
+          <label class="inline"><input type="checkbox" name="secret"> They were told to keep it quiet</label>
+          <button>Get the questions</button></form>
+        <div id="try-result" aria-live="polite"></div>
+      </section>
+      <section aria-labelledby="limits"><h2 id="limits">What it can't do</h2>
+        <p>It can't tell you whether a payment is a scam. It gets a second person to look, and that person can be fooled too. Nothing is stored on a server: the pairing stays on the trusted person's phone.</p>
+      </section>
+      <section aria-labelledby="sites"><h2 id="sites">Add it to your site</h2>
+        <p>Any site that holds payments can use Second Look. It is free and open source. <a href="%%REPO%%#add-second-look-to-your-site">Read how to add it</a>.</p>
+      </section>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Worried about a payment?</h2>
+      <p>Tell it the story, and it gives you the questions to ask.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose. Everything here is made up, so please don't type real bank details.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+    </main>
+    <footer><a href="%%REPO%%">See the code</a>. The bank and phone company in the demo are made up.</footer>
+  </body>
+</html>

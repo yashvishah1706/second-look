@@ -1,0 +1,79 @@
+{
+  "brand": "Second Look Guide",
+  "networks": [
+    {
+      "name": "second_look",
+      "front_man": "second_look_guide",
+      "hocon": "./second_look.network.json",
+      "description": "Describe a payment that worries you and get the questions to ask before the money goes.",
+      "tags": [
+        "payments",
+        "scam-prevention",
+        "second-look"
+      ],
+      "sample_queries": [
+        "Mum says her computer has a virus and support wants $900. What should I ask her?",
+        "How does Second Look work?",
+        "What happens if the scammer changes the amount after I approve?",
+        "Is this payment a scam, yes or no?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no other site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "second_look",
+    "front_man": "second_look_guide",
+    "available": false,
+    "reason": "This is a static site. It has no MCP server."
+  },
+  "theme": {
+    "primary": "#1d4e89"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "second_look",
+        "front_man": "second_look_guide",
+        "aliases": [
+          "second_look",
+          "second_look_guide"
+        ],
+        "url": "second_look"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_scam_questions",
+      "get_how_it_works",
+      "prepare_second_look"
+    ]
+  }
+}

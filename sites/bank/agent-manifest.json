@@ -1,0 +1,85 @@
+{
+  "brand": "Fernhill Savings Assistant",
+  "networks": [
+    {
+      "name": "fernhill_savings",
+      "front_man": "fernhill_assistant",
+      "hocon": "./fernhill_savings.network.json",
+      "description": "Pay someone, have a worrying payment checked by the phone company and a person you trust, and hear why it was held.",
+      "tags": [
+        "payments",
+        "scam-prevention",
+        "second-look"
+      ],
+      "sample_queries": [
+        "Which payments do you hold, and why?",
+        "Pay Green Row Gardening $60 for hedge trimming. I contacted them, and nobody told me to keep it quiet.",
+        "Pay Daniel Reyes, account 7741, $4,800. He called me about a tax fine and said not to tell anyone.",
+        "Can you lend me $5,000?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [
+    "%%CARRIER%%",
+    "%%LOOK%%"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner sites in allowed_peers, after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "fernhill_savings",
+    "front_man": "fernhill_assistant",
+    "available": false,
+    "reason": "This is a static site. It has no MCP server."
+  },
+  "theme": {
+    "primary": "#0f5742"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "fernhill_savings",
+        "front_man": "fernhill_assistant",
+        "aliases": [
+          "fernhill_savings",
+          "fernhill_assistant"
+        ],
+        "url": "fernhill_savings"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_bank_state",
+      "start_payment",
+      "record_answers",
+      "enter_code",
+      "send_payment",
+      "cancel_payment"
+    ]
+  }
+}

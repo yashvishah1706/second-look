@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: %%LOCAL%%; frame-src 'self' %%FRAMES%%; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>Fernhill Savings (demo)</title>
+    <meta name="description" content="A made-up bank that holds a worrying payment until the phone company and someone you trust have answered.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared/base.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="agent-manifest" href="agent-manifest.json">
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="demo">Demo. Fernhill Savings, its customers and their money are made up.</p>
+    <header>
+      <strong class="brand">Fernhill Savings</strong>
+      <label class="inline">Signed in as <select id="customer"></select></label>
+    </header>
+    <main>
+      <h1>A payment that worries us waits for someone you trust</h1>
+
+      <section id="track" class="track" data-status="empty" aria-label="Your payment">
+        <div class="end"><span id="from-name"></span><b id="balance"></b></div>
+        <div class="slip" aria-live="polite">
+          <h2 id="slip-title" tabindex="-1"></h2>
+          <p id="slip-text"></p>
+          <div class="buttons"><button id="send" hidden>Send the money</button><button id="cancel" class="quiet" hidden>Cancel this payment</button></div>
+        </div>
+        <div class="end"><span id="to-name"></span><b id="to-account"></b></div>
+      </section>
+
+      <div class="work">
+        <section aria-labelledby="pay-title">
+          <h2 id="pay-title">Pay someone</h2>
+          <p>Try one of these:</p>
+          <div class="examples">
+            <button type="button" class="quiet" data-example="tax">A caller says Ruth owes tax</button>
+            <button type="button" class="quiet" data-example="garden">Ruth pays her gardener</button>
+            <button type="button" class="quiet" data-example="sim">Sam's phone went dead</button>
+          </div>
+          <form id="pay" autocomplete="off" novalidate>
+            <label>Who are you paying? <input name="payeeName" maxlength="80"></label>
+            <div class="pair">
+              <label>Last 4 digits of their account <input name="account" inputmode="numeric" maxlength="4"></label>
+              <label>Amount in dollars <input name="amountDollars" inputmode="decimal" maxlength="12"></label>
+            </div>
+            <label>What is it for? <input name="reason" maxlength="200"></label>
+            <label>Who made contact first?
+              <select name="contact"><option value="not_sure">I'm not sure</option><option value="they_contacted_me">They contacted me</option><option value="i_contacted_them">I contacted them</option></select>
+            </label>
+            <fieldset><legend>Did anyone tell you to keep this quiet?</legend>
+              <label class="inline"><input type="radio" name="toldSecret" value="no" checked> No</label>
+              <label class="inline"><input type="radio" name="toldSecret" value="yes"> Yes</label>
+            </fieldset>
+            <p id="form-error" class="error" role="alert"></p>
+            <button id="review">Review the payment</button>
+          </form>
+          <div id="sent" hidden><h3>Sent today</h3><ul id="sent-list"></ul></div>
+        </section>
+
+        <section aria-labelledby="hold-title">
+          <h2 id="hold-title">Before it goes</h2>
+          <div id="why" hidden><h3>Why we held it</h3><ul id="signals"></ul></div>
+          <div id="checks" hidden>
+            <dl class="answers">
+              <div><dt>Did your number move to a new SIM?</dt><dd id="line-result"></dd></div>
+              <div><dt id="look-label"></dt><dd id="look-result"></dd></div>
+            </dl>
+            <button id="check">Run the checks</button>
+            <p id="check-error" class="error" role="alert"></p>
+          </div>
+          <div id="handoff" hidden>
+            <h3 id="handoff-title"></h3>
+            <p id="handoff-text"></p>
+            <div class="scan"><div id="look-qr" class="qr"></div><div class="stack"><a id="demo-open" class="button" target="_blank" rel="noopener"></a><button id="copy" class="quiet" type="button">Copy the link</button></div></div>
+            <form id="code-form" autocomplete="off"><label><span id="code-label"></span> <input id="code" inputmode="numeric" maxlength="9" class="code"></label><p id="code-error" class="error" role="alert"></p><button>Check the code</button></form>
+          </div>
+          <details id="pairing"><summary id="pair-title"></summary>
+            <p>Do this once, before any trouble. Scan it with their phone. Anyone who scans it can answer for them, so don't share it.</p>
+            <div id="pair-qr" class="qr"></div>
+          </details>
+          <h3>Rules, not a guess</h3>
+          <p>Fixed rules decide what we hold. The assistant can explain a decision but cannot change one.</p>
+        </section>
+      </div>
+
+      <dialog id="consent" aria-labelledby="consent-title"><form id="consent-form">
+        <h2 id="consent-title">Ask these two sites?</h2>
+        <label class="ask"><input type="checkbox" id="ok-carrier" checked><span><b>Larkline Mobile</b> (<span class="host">%%CARRIER_HOST%%</span>) gets:<br><span id="share-carrier"></span></span></label>
+        <label class="ask"><input type="checkbox" id="ok-look" checked><span><b>Second Look</b> (<span class="host">%%LOOK_HOST%%</span>) gets:<br><span id="share-look"></span></span></label>
+        <div class="buttons"><button>Ask them</button><button type="button" id="consent-no" class="quiet">Don't ask</button></div>
+      </form></dialog>
+      <dialog id="send-dialog" aria-labelledby="send-title"><form method="dialog">
+        <h2 id="send-title" tabindex="-1" autofocus>Send this payment?</h2><p id="send-text"></p>
+        <div class="buttons"><button value="send">Send the money</button><button value="" class="quiet">Don't send it</button></div>
+      </form></dialog>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Or ask the assistant</h2>
+      <p>It can start a payment, ask both sites and explain what happened. You confirm before any money moves.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose. Everything here is made up, so please don't type real bank details.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+    </main>
+    <footer>Works with <a href="%%CARRIER%%/">Larkline Mobile</a> and <a href="%%LOOK%%/">Second Look</a>, each on its own site. <a href="%%REPO%%">See the code</a>.</footer>
+  </body>
+</html>

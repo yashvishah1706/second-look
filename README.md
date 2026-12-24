@@ -1,0 +1,68 @@
+# Second Look
+
+**A worrying payment waits until someone you trust has looked at it.**
+
+Built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/).
+
+Scammers rush people and tell them to keep quiet. Second Look adds a pause and a second person, before the money leaves. Three websites, each with its own agents, work together in the visitor's browser:
+
+| Site | Job |
+| --- | --- |
+| **Fernhill Savings** (made-up bank) | Weighs each payment with fixed rules and holds the worrying ones |
+| **Larkline Mobile** (made-up phone company) | Answers one question with a signed yes or no: did this number move to a new SIM in the last 7 days? |
+| **Second Look** | Shows the payment to a trusted person, who says approve or stop |
+
+## Try it
+
+Needs Node.js 22 or newer.
+
+```shell
+npm start
+```
+
+Open http://127.0.0.1:8080, choose **A caller says Ruth owes tax**, then **Review the payment**, **Run the checks** and **Ask them**. Open Maya's phone in a new tab, decide, and type her 8 digits at the bank. This path needs no AI key.
+
+To use the assistant, open **AI model settings** and choose **Connect with OpenRouter**. It uses a free model, which has a daily limit.
+
+## What makes it safe
+
+- **Rules decide, not the AI.** `sites/bank/rules.js` holds and releases payments. The model can start a payment and explain it. It cannot release one.
+- **The AI cannot change an answer.** The phone company signs its answer, and it travels as private data (`sly_data`) that no model sees. The bank checks the signature. A test has the model lie, and the payment still stops.
+- **Each site gets only what it needs.** The phone company never sees the payment. Second Look never sees the balance. Two separate agents each may pass on one named field.
+- **The code fits one payment.** The trusted person's phone turns their answer and the exact payment into 8 digits (HMAC-SHA256). Change the amount, account, name or story, and the code fails. Five wrong codes close the payment.
+- **No server.** The pairing secret is made at random and stays on the two devices.
+- **You see what is shared.** Each consent card lists the private details that go with the question.
+
+## Add Second Look to your site
+
+Any site may call the `second_look` network's `prepare_second_look` action. It stores nothing.
+
+1. Copy `shared/payment-code.js`. Make a secret with `newSecret()` and show the trusted person a pairing link once: `<second look>/person.html#pair=` plus `packLink({v: 1, secret, from, first, person, bank})`.
+2. When you hold a payment, build a request with the fields `cleanRequest()` lists. Pass it as `payment_request` in `sly_data`, and read `look_link` back.
+3. Check that the link holds your own request, then show it.
+4. Pass the typed code to `readCode(secret, request, code)`. It returns `approve`, `stop` or `null`.
+
+`sites/bank/desk.js` and `sites/bank/partners.js` do all of this. `get_scam_questions` is also open to any site.
+
+## Limits
+
+- The bank, the phone company, the people and the money are made up. No real accounts or phone numbers are used.
+- Second Look cannot tell whether a payment is a scam. A person decides, and a person can be fooled.
+- The demo has no server, so the bank keeps its pairing secret in the customer's browser and the phone company's demo signing key is in public code. Someone who controls that browser, or uses that key, could forge an approval or an answer. A real bank and phone company must keep these on their own servers.
+- Anyone who scans the pairing code can answer. A real bank should set up pairing in person, or wait a day before a new pairing counts.
+- The rule limits, such as $1,000, are examples and were not tuned on real fraud data.
+
+## Tests
+
+```shell
+npm test                              # 14 tests of the rules, codes and signatures
+npm install && npm run test:browser   # 6 stories in Chrome, with a script as the AI model
+```
+
+All three sites also pass the challenge's own check, `conformance/check_site.mjs`, run locally with a scripted model.
+
+## Put it online
+
+`render.yaml` hosts all three as static sites. On Render, choose **New**, then **Blueprint**, and pick this repository. If a site gets a different address, write the real one in `sites.config.json` and push again: the sites need each other's exact address.
+
+Apache 2.0. See [NOTICE](NOTICE) for the parts by others.

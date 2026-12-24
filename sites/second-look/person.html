@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: %%LOCAL%%; frame-src 'self' %%FRAMES%%; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>Second Look: your answer</title>
+    <meta name="description" content="The trusted person's page.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared/base.css">
+    <link rel="stylesheet" href="styles.css">
+    <meta name="robots" content="noindex">
+    <script type="module" src="person.js"></script>
+  </head>
+  <body class="phone">
+    <header><strong class="brand">Second Look</strong></header>
+    <main>
+      <section id="look" hidden>
+        <p id="who" class="lead"></p>
+        <h1 id="amount" tabindex="-1"></h1>
+        <dl id="facts"></dl>
+        <h2 id="call"></h2>
+        <ul id="questions"></ul>
+        <div class="decide"><button id="stop">Stop it</button><button id="approve" class="quiet">Approve it</button></div>
+        <p>Not sure? Stop it. They can always pay tomorrow.</p>
+      </section>
+      <section id="done" hidden>
+        <h1 id="code-title" tabindex="-1"></h1>
+        <p id="code" class="bigcode"></p>
+        <p id="code-help"></p>
+        <button id="back" class="quiet">Go back and change it</button>
+      </section>
+      <section id="paired" hidden><h1 tabindex="-1">This phone is paired</h1><p id="paired-text"></p></section>
+      <section id="unpaired" hidden><h1 tabindex="-1">This phone isn't paired yet</h1><p>Ask them to open “Pair your phone” on their bank's page, and scan that code first. Then open this link again.</p></section>
+      <section id="expired" hidden><h1 tabindex="-1">This payment has closed</h1><p>It waited more than a day. No money left because of this link.</p></section>
+      <section id="idle" hidden><h1 tabindex="-1">Nothing to look at</h1><p>When someone's bank holds a payment, open the link they send you.</p></section>
+      <section id="broken" hidden><h1 tabindex="-1">This link is incomplete</h1><p>Ask them to send it again, or scan the QR code on their screen.</p></section>
+    </main>
+  </body>
+</html>

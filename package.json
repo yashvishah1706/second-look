@@ -1,0 +1,16 @@
+{
+  "name": "second-look",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs live",
+    "build:local": "node build.mjs local",
+    "start": "node build.mjs local && node tools/serve_all.mjs",
+    "test": "node build.mjs local && node --test tests/unit.test.mjs",
+    "test:browser": "node build.mjs local && node --test tests/browser.test.mjs"
+  },
+  "devDependencies": { "puppeteer-core": "26.3.0" }
+}

@@ -1,0 +1,17 @@
+:root { --ink: #11263f; --bg: #fff; --main: #1d4e89; --tint: #e8f0fa; --line: #c6d5e7; --edge: #6a809a; --link: #1d4e89; --focus: #d97706; --bad: #a3221d; }
+main > section { margin-top: 56px; }
+h1 { max-width: 19ch; }
+.steps li { margin-bottom: 12px; }
+#try { max-width: 640px; } #try button { display: block; margin-top: 16px; }
+.phone main, .phone header { width: min(480px, 100% - 40px); }
+.phone main > section { margin-top: 8px; }
+.phone .lead { margin: 0; }
+.phone h1 { margin: 4px 0 16px; }
+#amount { font-size: 4rem; }
+#facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; padding: 16px 0; border-block: 1px solid var(--line); }
+#facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+#questions { padding-left: 1.2em; } #questions li { margin-bottom: 8px; }
+.decide { display: grid; gap: 12px; margin: 24px 0 12px; } .decide button { min-height: 64px; font-size: 1.25rem; }
+#stop { background: var(--bad); border-color: var(--bad); }
+.bigcode { font-size: clamp(3rem, 17vw, 4.4rem); font-weight: 800; line-height: 1; margin: 24px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-decision=stop] .bigcode { color: var(--bad); }
