@@ -131,4 +131,10 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+#agent-app .site-change .ns-consent-title { font-weight: 700; }
+#agent-app .site-change dl { display: grid; grid-template-columns: fit-content(45%) 1fr; gap: 4px 16px; margin: 8px 0; font-size: .95rem; }
+#agent-app .site-change dt { font-weight: 600; }
+#agent-app .site-change dd { margin: 0; overflow-wrap: anywhere; }
+#agent-app .site-change details { margin: 8px 0; font-size: .85rem; }
+#agent-app .site-change pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .consent-note { font-size: .95rem; margin: 8px 0; }

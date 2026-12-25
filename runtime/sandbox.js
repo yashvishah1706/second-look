@@ -5,6 +5,7 @@
 // brokers requests to it. The worker is where untrusted tool code actually runs.
 
 import { trustedScriptUrl } from "./trusted-types.js";
+import { fetchWithoutRedirect } from "./remote.js";
 
 export class ToolSandbox {
   constructor({ workerUrl, trace }) {
@@ -24,7 +25,7 @@ export class ToolSandbox {
     if (!url) throw new Error("coded tool requested but no bundle URL is configured");
     const cacheKey = integrity ? `${url}#${integrity}` : url;
     if (this.bundles.has(cacheKey)) return this.bundles.get(cacheKey);
-    const resp = await fetch(url);
+    const resp = await fetchWithoutRedirect(url);
     if (!resp.ok) throw new Error(`failed to fetch coded-tool bundle ${url}: ${resp.status}`);
     const code = await resp.text();
     assertNoExternalImports(code, url);

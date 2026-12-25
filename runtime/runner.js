@@ -265,8 +265,9 @@ export function websiteToolRefusal(ctx, action) {
     return "";
   }
   if (action.availability !== "local-only") return "not a local-only action";
-  if (action.effect === "irreversible" && typeof ctx.confirmWebsiteActions !== "function") {
-    return "irreversible, and the page has no confirmation dialog";
+  // Second Look: every change is shown first, not only irreversible ones (spec 3.1).
+  if (action.effect !== "read" && typeof ctx.confirmWebsiteActions !== "function") {
+    return "it changes something, and the page has no way to show it first";
   }
   return "";
 }
@@ -569,7 +570,8 @@ export async function dispatchToolCall(ctx, entry, args, parentSpan, chain) {
     // The private keys the action reads go with the call, outside the model's arguments.
     plan[0].slyData = pickSlyData(ctx.slyData, registered.slyData.reads);
     // A partner's write is confirmed in the partner's own window, not on this page.
-    const confirm = registered.effect === "irreversible" && ctx.isTop
+    // Second Look: a write is shown first too, not only an irreversible action (spec 3.1).
+    const confirm = registered.effect !== "read" && ctx.isTop
       ? ctx.confirmWebsiteActions : async () => true;
     const receipts = await ctx.actions.execute(plan, confirm, crypto.randomUUID());
     const receipt = receipts?.[0];

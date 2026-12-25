@@ -7,7 +7,8 @@ import { ChatFollow } from "./chat-follow.js";
  *
  * It points the runtime at this folder, so the manifest, network and actions load from
  * the same place as the page. Before each irreversible action, it shows its own
- * confirmation dialog, written for the visitor.
+ * confirmation dialog, written for the visitor. Before each other change, it shows a card
+ * in the chat.
  */
 export class AssistantMount {
   /**
@@ -118,11 +119,84 @@ export class AssistantMount {
         throw new Error(content.refusal);
       }
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
+    } else if (own && Object.hasOwn(AssistantMount.CHANGES, items[0].action)) {
+      confirmed = await AssistantMount.reviewChange(items[0]);
     } else {
       confirmed = await AssistantMount.defaultReview(items);
     }
     AssistantMount.keepFocusInChat();
     return confirmed;
+  }
+
+  /**
+   * The words for each change on this page that can be shown as a card in the chat: title,
+   * and ask: true for one that asks every time.
+   */
+  static CHANGES = {};
+
+  /** Readable details of one change, as [label, value] pairs. Each site sets its own. */
+  static changeDetails = (_action, args) => Object.entries(args);
+
+  /** What the change applies to. If it differs after the visitor answers, nothing runs. */
+  static changeTarget = () => null;
+
+  /** True once the visitor chose to stop being asked about small changes on this visit. */
+  static changesAllowed = false;
+
+  /**
+   * Show a change in the chat before it happens: which site, what it does and every detail.
+   * The visitor allows it, unless they already allowed small changes for this visit. Even
+   * then the card is added first.
+   *
+   * :param item: The change, with action, origin and arguments.
+   * :return: True when it may run.
+   * :raises Error: When the page moved on to something else while the card waited.
+   */
+  static async reviewChange(item) {
+    const words = AssistantMount.CHANGES[item.action];
+    const target = AssistantMount.changeTarget();
+    const make = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+    const card = make("div", "ns-msg bot ns-consent site-change", "");
+    card.append(make("div", "ns-consent-title", words.title), make("div", "ns-consent-sub", `On this page, ${new URL(item.origin).host}`));
+    const details = AssistantMount.changeDetails(item.action, item.arguments);
+    if (details.length) {
+      const list = document.createElement("dl");
+      for (const [label, value] of details) list.append(make("dt", "", label), make("dd", "", String(value)));
+      card.append(list);
+      // The exact call too, so nothing is lost in the plain words.
+      const exact = document.createElement("details");
+      exact.append(make("summary", "", "Technical details"), make("pre", "", `${item.action} on ${item.origin}\n${JSON.stringify(item.arguments, null, 2)}`));
+      card.append(exact);
+    }
+    const done = (allowed, text) => make("div", "ns-consent-done", `${allowed ? "✓" : "✕"} ${text}`);
+    const messages = document.querySelector("#ns-msgs");
+    if (AssistantMount.changesAllowed && !words.ask) {
+      card.append(done(true, "Allowed for this visit"));
+      messages.append(card);
+      return true;
+    }
+    const buttons = make("div", "ns-consent-actions", "");
+    const answer = new Promise((resolve) => {
+      const choices = [["allow", "Allow"], ...(words.ask ? [] : [["always", "Always allow small changes"]]), ["decline", "Don't allow"]];
+      for (const [value, label] of choices) {
+        const button = make("button", value === "decline" ? "ghost" : "", label);
+        button.type = "button";
+        button.dataset.change = value;
+        button.addEventListener("click", () => resolve(value), { once: true });
+        buttons.append(button);
+      }
+    });
+    card.append(buttons);
+    messages.append(card);
+    AssistantMount.focusConsentCard();
+    const decision = await answer;
+    if (decision !== "decline" && AssistantMount.changeTarget() !== target) {
+      buttons.replaceWith(done(false, "Not done: the payment on the page changed"));
+      throw new Error("Nothing ran. The payment on the page changed while the customer was deciding. Read the page again.");
+    }
+    if (decision === "always") AssistantMount.changesAllowed = true;
+    buttons.replaceWith(done(decision !== "decline", { allow: "Allowed", always: "Allowed for this visit", decline: "Not allowed" }[decision]));
+    return decision !== "decline";
   }
 
   /**
@@ -291,9 +365,12 @@ export class AssistantMount {
 }
 
 /** Set this site's words, then boot the assistant. */
-export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote }) {
+export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote, changes = {}, changeDetails, changeTarget }) {
   AssistantMount.GREETING = greeting;
   AssistantMount.DIALOGS = dialogs;
+  AssistantMount.CHANGES = changes;
+  if (changeDetails) AssistantMount.changeDetails = changeDetails;
+  if (changeTarget) AssistantMount.changeTarget = changeTarget;
   if (consentNote) AssistantMount.consentNote = consentNote;
   if (reviewDetails) AssistantMount.reviewDetails = reviewDetails;
   return AssistantMount.start();

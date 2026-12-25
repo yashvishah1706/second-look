@@ -47,6 +47,8 @@ The detective works in steps. It asks the sites that can test the caller's story
 - **Each site gets only what it needs.** The phone company and the tax office never see the payment. Second Look never sees the balance.
 - **The code fits one payment.** The trusted person's phone turns their answer and the exact payment into 8 digits (HMAC-SHA256). Change the amount, account, name, story or answers, and the code fails. Five wrong codes close the payment.
 - **No server.** The pairing secret is made at random and stays on the two devices.
+- **Every change is shown first.** Before the assistant changes anything on the page, a card shows what and where. You can allow small changes for the visit. Using a code, cancelling and sending always ask.
+- **A partner cannot pass you on.** If a partner site redirects to another address, the request stops.
 - **You see what is shared.** Each consent card lists the private details that go with the question.
 
 ## Add Second Look to your site
@@ -73,7 +75,7 @@ Any site may call the `second_look` network's `prepare_second_look` action. It s
 
 ```shell
 npm test                              # 21 tests of the rules, codes and signatures
-npm install && npm run test:browser   # 7 stories in Chrome, with a script as the AI model
+npm install && npm run test:browser   # 9 stories in Chrome, with a script as the AI model
 ```
 
 All four sites also pass the challenge's own check, `conformance/check_site.mjs`, run locally with a scripted model.

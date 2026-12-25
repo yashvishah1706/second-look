@@ -1,5 +1,19 @@
 # Browser runtime
 
+## Changed by Second Look
+
+This copy differs from the agentic-web one in two ways, both to follow the spec more closely:
+
+- **Every change is shown first** (`runner.js`, `index.js`). The original asks only before
+  `irreversible` actions. Here a `write` on the visitor's own page also goes to the page's
+  confirmation, with its destination and arguments (spec 3.1). Reads still run at once.
+- **Redirects stop** (`remote.js`, used by `engine.js` and `sandbox.js`). The original
+  follows a redirect when it loads a site's agent files. Here it stops with an error, so a
+  partner cannot send the browser to a site the visitor was not asked about (spec 5).
+
+The rest of this file is the original text. Where it says that undoable changes run
+without asking, the first point above applies instead.
+
 This folder runs the agent network in the visitor's browser. Copy it into each
 agentified site, and do not change it there.
 

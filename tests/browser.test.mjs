@@ -4,6 +4,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
 
@@ -165,17 +166,19 @@ async function withModel(page, model) {
   await page.evaluate(() => { sessionStorage.setItem("nsweb-byok-tab-key", "sk-or-v1-test"); sessionStorage.setItem("nsweb-byok-tab-router", ""); sessionStorage.setItem("nsweb-byok-router", ""); sessionStorage.setItem("nsweb-byok-model", ""); });
   await page.reload({ waitUntil: "networkidle0" });
 }
-async function tell(page, message, answer = "allow") {
+async function tell(page, message, answer = "allow", change = "always") {
   const before = await page.$$eval("#ns-msgs .ns-msg.bot", (m) => m.length);
   await page.type("#ns-input", message); await page.click("#ns-send");
-  const cards = [];
+  const cards = [], changes = [];
   const end = Date.now() + 40000;
   while (Date.now() < end) {
     const card = await page.$(`#ns-msgs .ns-consent [data-d=${answer}]`);
     if (card) { cards.push(await page.$$eval("#ns-msgs .ns-consent", (c) => c.at(-1).textContent)); if (cards.length === 1) { await page.$eval("#ns-msgs .ns-consent", (c) => c.scrollIntoView({ block: "center" })); await shot(page, `chat-card-${answer}`); } await card.evaluate((b) => b.click()); }
+    const asked = await page.$(`#ns-msgs .site-change [data-change=${change}], #ns-msgs .site-change .ns-consent-actions:not(:has([data-change=always])) [data-change=allow]`);
+    if (asked) { await page.$eval("#ns-msgs .site-change:has(.ns-consent-actions)", (c) => c.scrollIntoView({ block: "center" })); if (!changes.length) await shot(page, "chat-change"); changes.push(await page.$eval("#ns-msgs .site-change:has(.ns-consent-actions)", (c) => c.innerText)); await asked.evaluate((b) => b.click()); }
     const dialog = await page.$("dialog.assistant-review");
-    if (dialog) return { cards, dialog };
-    if (await page.evaluate((n) => { const m = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].slice(n); return m.some((e) => e.textContent.includes("Turn finished.")); }, before)) return { cards };
+    if (dialog) return { cards, changes, dialog };
+    if (await page.evaluate((n) => { const m = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].slice(n); return m.some((e) => e.textContent.includes("Turn finished.")); }, before)) return { cards, changes };
     await wait(150);
   }
   throw new Error(`No answer. Chat: ${await text(page, "#ns-msgs")}`);
@@ -240,4 +243,44 @@ test("assistant: declining the cards contacts no one and keeps the payment held"
   assert.ok(cards.length >= 2);
   assert.deepEqual(contacted, []);
   await status(page, "held");
+});
+
+test("assistant: every change is shown first, and nothing changes until it is allowed", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
+  await withModel(page, scriptedModel(bodies));
+  // Not allowed: no payment appears.
+  const refused = await tell(page, "Pay the tax man", "allow", "decline");
+  assert.match(refused.changes[0], /On this page, 127\.0\.0\.1:8080[\s\S]*Daniel Reyes[\s\S]*7741[\s\S]*\$4,800\.00[\s\S]*They contacted you[\s\S]*Alder County Tax Office/);
+  await status(page, "empty");
+  assert.equal(refused.cards.length, 0, "no other site is contacted either");
+  // Allowed one at a time: each change asks.
+  await page.reload({ waitUntil: "networkidle0" });
+  const each = await tell(page, "Pay the tax man", "allow", "allow");
+  assert.equal(each.changes.length, 2, "the payment, then the answers");
+  await status(page, "stopped");
+  // Allowed for the visit: asked once, and the later change is still shown.
+  await page.reload({ waitUntil: "networkidle0" });
+  const visit = await tell(page, "Pay the tax man");
+  assert.equal(visit.changes.length, 1);
+  assert.equal(await page.$$eval("#ns-msgs .site-change", (c) => c.length), 2);
+  // The payment changes while a card waits: the answer is not applied to the new one.
+  await page.reload({ waitUntil: "networkidle0" });
+  await page.type("#ns-input", "Pay the tax man"); await page.click("#ns-send");
+  await page.waitForSelector("#ns-msgs .site-change [data-change=allow]");
+  await hold(page, "garden"); await status(page, "ready");
+  await page.$eval("#ns-msgs .site-change [data-change=allow]", (b) => b.click());
+  await page.waitForFunction(() => /the payment on the page changed/.test(document.querySelector("#ns-msgs .site-change").textContent));
+  await status(page, "ready");
+});
+
+test("a partner that sends the browser to another address is not followed", async () => {
+  const hits = [];
+  const partner = createServer((q, r) => { hits.push(`partner${q.url}`); r.writeHead(302, { Location: "http://localhost:8093/agent-manifest.json", "Access-Control-Allow-Origin": "*" }).end(); }).listen(8092);
+  const other = createServer((q, r) => { hits.push(`other${q.url}`); r.writeHead(200, { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }).end("{}"); }).listen(8093);
+  try {
+    const page = await open(await browser.createBrowserContext(), BANK);
+    const message = await page.evaluate(async () => (await import("/runtime/remote.js")).fetchManifest("http://localhost:8092").catch((e) => e.message));
+    assert.match(message, /localhost:8092 tried to send this request to another address, so it was stopped/);
+    assert.deepEqual(hits, ["partner/agent-manifest.json"]);
+  } finally { partner.close(); other.close(); }
 });

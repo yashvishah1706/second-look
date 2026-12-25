@@ -4,17 +4,30 @@
 // locally. This is the "fetch-and-run-locally" cross-origin composition model:
 // there is no agent server — the caller's browser runs the peer's published files.
 
+/**
+ * Second Look: fetch a public file without following a redirect. The visitor agreed to
+ * contact one site, and a redirect could lead to another one (spec section 5). A browser
+ * does not say where a redirect leads until it has gone there, so every redirect stops.
+ */
+export async function fetchWithoutRedirect(url, options = {}) {
+  const resp = await fetch(url, { ...options, redirect: "manual" });
+  if (resp.type === "opaqueredirect") {
+    throw new Error(`${new URL(url, globalThis.location?.href).host} tried to send this request to another address, so it was stopped`);
+  }
+  return resp;
+}
+
 export async function fetchManifest(originUrl) {
   const base = originUrl.replace(/\/$/, "");
   const url = `${base}/agent-manifest.json`;
-  const resp = await fetch(url, { credentials: "omit" }); // public file: send no cookies
+  const resp = await fetchWithoutRedirect(url, { credentials: "omit" }); // public file: send no cookies
   if (!resp.ok) throw new Error(`manifest fetch ${resp.status} for ${url}`);
   const manifest = await resp.json();
   return { manifest, base, url };
 }
 
 export async function fetchText(url) {
-  const resp = await fetch(url, { credentials: "omit" }); // public file: send no cookies
+  const resp = await fetchWithoutRedirect(url, { credentials: "omit" }); // public file: send no cookies
   if (!resp.ok) throw new Error(`fetch ${resp.status} for ${url}`);
   return resp.text();
 }

@@ -82,11 +82,11 @@ export async function boot(rootSelector = "#app", opts = {}) {
     const detail = document.createElement("p");
     const list = document.createElement("p");
     list.className = "ns-action-list";
-    // website_* tools (runner.js) ask only before irreversible actions. Buttons and forms
+    // Second Look: website_* tools (runner.js) ask before every change. Buttons and forms
     // the visitor submits are always reviewed first.
     const directTools = !!manifest?.actions?.agentTools?.length;
     const reviewed = directTools
-      ? "You confirm actions that cannot be undone before they run. Other actions run right away."
+      ? "You see each change before it happens. Actions that only read run right away."
       : "Actions run after you review and confirm them. Server responses appear as receipts.";
     const update = () => {
       const actions = engine.actions.catalog({ base: engine.top.base, network: engine.top.network.name });
@@ -96,11 +96,11 @@ export async function boot(rootSelector = "#app", opts = {}) {
         ? reviewed
         : "This agent can collect information, but no website operations are connected.");
       // Name each action, so the visitor sees what the assistant can do on this page.
-      // With website_* tools only irreversible actions ask first, so only those are marked.
+      // With website_* tools, actions that only read do not ask, so the others are marked.
       const names = [];
       for (const action of actions) {
         const name = String(action.name).replace(/_/g, " ");
-        names.push(directTools && action.effect === "irreversible" ? `${name} (asks you first)` : name);
+        names.push(directTools && action.effect !== "read" ? `${name} (asks you first)` : name);
       }
       list.textContent = names.length ? `Actions: ${names.join(", ")}.` : "";
       list.hidden = !names.length;
