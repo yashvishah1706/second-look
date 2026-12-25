@@ -1,0 +1,79 @@
+{
+  "brand": "Alder County Tax Assistant",
+  "networks": [
+    {
+      "name": "alder_tax_office",
+      "front_man": "alder_tax_assistant",
+      "hocon": "./alder_tax_office.network.json",
+      "description": "Ask if a tax call was real, how the office contacts people, and what a bank can learn about you.",
+      "tags": [
+        "payments",
+        "scam-prevention",
+        "second-look"
+      ],
+      "sample_queries": [
+        "Someone called and said I owe tax and will be arrested today. Was that you?",
+        "How do you contact people who owe tax?",
+        "What does my bank see when it asks about me?",
+        "How much tax do I owe?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no other site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "alder_tax_office",
+    "front_man": "alder_tax_assistant",
+    "available": false,
+    "reason": "This is a static site. It has no MCP server."
+  },
+  "theme": {
+    "primary": "#8a4b08"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "alder_tax_office",
+        "front_man": "alder_tax_assistant",
+        "aliases": [
+          "alder_tax_office",
+          "alder_tax_assistant"
+        ],
+        "url": "alder_tax_office"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_contact_rules",
+      "get_demo_records",
+      "check_contact"
+    ]
+  }
+}

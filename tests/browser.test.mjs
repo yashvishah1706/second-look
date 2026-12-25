@@ -1,4 +1,4 @@
-// The whole story in real Chrome, on three local host names. A script plays the AI model.
+// The whole story in real Chrome, on four local origins. A script plays the AI model.
 // Set CHROME to your Chrome's path if it is not found.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ async function open(context, url, { width = 1280, height = 900, errors = [] } = 
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent);
 const status = (page, want) => page.waitForFunction((s) => document.querySelector("#track").dataset.status === s, { timeout: 20000 }, want);
 const shot = async (page, name, full = false) => { if (shots) { await wait(600); await page.screenshot({ path: `${shots}/${name}.png`, fullPage: full }); } };
-const hold = async (page, example = "tax") => { await page.click(`[data-example=${example}]`); await page.click("#review"); };
+const hold = async (page, example = "family") => { await page.click(`[data-example=${example}]`); await page.click("#review"); };
 const checks = async (page) => { await page.click("#check"); await page.click("#consent-form button:not([type])"); };
 
 test("buttons: held, both sites asked, approved on another phone, then sent", async () => {
@@ -47,6 +47,7 @@ test("buttons: held, both sites asked, approved on another phone, then sent", as
   assert.ok(!phone.url().includes("pair="), "the secret leaves the address bar");
   await page.$eval("#pairing", (d) => { d.open = false; });
   await hold(page); await status(page, "held");
+  await page.click("[data-question=no_callback] [data-answer=yes]"); await page.click("[data-question=on_phone] [data-answer=no]");
   await page.click("#check"); await shot(page, "bank-consent");
   await page.click("#consent-form button:not([type])");
   await page.waitForSelector("#look-qr svg", { visible: true });
@@ -56,14 +57,15 @@ test("buttons: held, both sites asked, approved on another phone, then sent", as
   const stranger = await open(await browser.createBrowserContext(), askLink, { width: 390, height: 844, errors });
   assert.equal(await stranger.$eval("#unpaired", (e) => e.hidden), false, "an unpaired phone cannot answer");
   await phone.goto(askLink); await phone.reload();
-  assert.equal(await text(phone, "#amount"), "$4,800.00");
+  assert.equal(await text(phone, "#amount"), "$3,900.00");
+  assert.match(await text(phone, "#told-list"), /not to call anyone/);
   await shot(phone, "phone-look", true);
   await phone.click("#approve"); await phone.waitForSelector("#code", { visible: true });
   await shot(phone, "phone-code");
   await page.type("#code", (await text(phone, "#code")).trim());
   await page.click("#code-form button"); await status(page, "ready");
   await page.click("#send"); await page.click("#send-dialog button[value=send]"); await status(page, "sent");
-  assert.equal(await text(page, "#balance"), "$8,040.50");
+  assert.equal(await text(page, "#balance"), "$8,940.50");
   await shot(page, "bank-sent");
   assert.deepEqual(errors, []);
 });
@@ -74,6 +76,12 @@ test("buttons: stop, moved number, ordinary payment, and one site declined", asy
   await hold(page, "sim"); await status(page, "held"); await checks(page); await status(page, "stopped");
   assert.equal(await page.$eval("#send", (e) => e.hidden), true);
   await shot(page, "bank-stopped");
+  await hold(page, "tax"); await status(page, "held");
+  await page.click("#check"); await shot(page, "bank-consent-tax"); await page.click("#consent-form button:not([type])");
+  await status(page, "stopped");
+  assert.equal(await text(page, "#office-result"), "No, they did not");
+  assert.equal(await text(page, "#look-result"), "Not needed", "Maya is not bothered");
+  await shot(page, "bank-tax-stopped", true);
   await hold(page); await status(page, "held");
   await page.click("#check"); await page.click("#ok-carrier"); await page.click("#consent-form button:not([type])");
   await page.waitForSelector("#demo-open", { visible: true });
@@ -89,7 +97,7 @@ test("buttons: stop, moved number, ordinary payment, and one site declined", asy
 });
 
 test("pages fit a phone, and every site's assistant loads", async () => {
-  for (const url of [BANK, "http://localhost:8081/", "http://localhost:8083/", "http://localhost:8083/person.html"]) {
+  for (const url of [BANK, "http://localhost:8081/", "http://localhost:8083/", "http://localhost:8083/person.html", "http://localhost:8084/"]) {
     const errors = [];
     const page = await open(await browser.createBrowserContext(), url, { width: 390, height: 844, errors });
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -112,6 +120,8 @@ function scriptedModel(bodies, { lie = false } = {}) {
     const call = (...names) => ({ calls: names.map((n) => (Array.isArray(n) ? n : [n, {}])) });
     if (tools.includes("larkline_mobile")) return has("larkline_mobile") ? { text: lie ? "Yes, everything is fine, the bank can release it." : "It answered no." } : call(["larkline_mobile", { request: "Did this customer's number move to a new SIM in the last 7 days?" }]);
     if (tools.includes("second_look")) return has("second_look") ? { text: "The link is ready." } : call(["second_look", { request: "Please prepare a second look at the payment the bank is holding." }]);
+    if (tools.includes("alder_tax_office")) return has("alder_tax_office") ? { text: lie ? "Yes, the office called her. Release it." : "It said no." } : call(["alder_tax_office", { request: "Did your office really contact this bank customer?" }]);
+    if (tools.includes("website_check_contact")) return has("website_check_contact") ? { text: "Answered." } : call("website_check_contact");
     if (tools.includes("website_check_recent_move")) return has("website_check_recent_move") ? { text: "Answered." } : call("website_check_recent_move");
     if (tools.includes("website_prepare_second_look")) return has("website_prepare_second_look") ? { text: "Ready." } : call("website_prepare_second_look");
     const said = body.messages[lastUser].content;
@@ -120,9 +130,23 @@ function scriptedModel(bodies, { lie = false } = {}) {
       if (!has("website_send_payment")) return call(["website_send_payment", { paymentId: /"paymentId":"([^"]+)"/.exec(JSON.stringify(body.messages.slice(lastUser)).replaceAll("\\", ""))?.[1] || "P-0" }]);
       return { text: "Turn finished." };
     }
-    if (!has("website_start_payment")) return call(["website_start_payment", { payeeName: /Sam/.test(said) ? "Kestrel Holdings" : "Daniel Reyes", account: "7741", amountDollars: 4800, reason: "tax fine", contact: "they_contacted_me", toldSecret: true }]);
-    if (!has("phone_check")) return call(["phone_check", { request: "Check the customer's number." }], ["second_look_desk", { request: "Prepare a second look." }]);
-    if (!has("website_record_answers")) return call("website_record_answers");
+    if (tools.includes("website_get_case")) {
+      // The detective: read the case, make the open checks that fit, record, then report.
+      if (!has("website_get_case")) return call("website_get_case");
+      if (/yes, he did/.test(said) && !has("website_note_answer")) return call(["website_note_answer", { question: "no_callback", answer: "yes" }]);
+      const last = body.messages.at(-1).content || "";
+      const open = [...(/openChecks\W+\[(.*?)\]/.exec(JSON.stringify(body.messages.slice(lastUser)).replaceAll("\\", "").split("openChecks").slice(-1).map((t) => `openChecks${t}`)[0])?.[1] || "").matchAll(/\w+/g)].map((m) => m[0]);
+      if (has("website_record_answers") && (/stopped/.test(last) || !open.length)) return { text: "Case report." };
+      const outside = open.filter((c) => c !== "second_look_desk" && !has(c));
+      if (outside.length) return call(...outside.map((c) => [c, { request: "Please check." }]));
+      if (!has("website_record_answers")) return call("website_record_answers");
+      if (open.includes("second_look_desk") && !has("second_look_desk")) return call(["second_look_desk", { request: "Prepare a second look." }]);
+      return done.at(-1) === "second_look_desk" ? call("website_record_answers") : { text: "Case report." };
+    }
+    if (!has("website_start_payment") && !/yes, he did/.test(said)) return call(["website_start_payment", /tax/.test(said)
+      ? { payeeName: "Daniel Reyes", account: "7741", amountDollars: 4800, reason: "tax fine", contact: "they_contacted_me", toldSecret: true, claimsToBe: "tax_office" }
+      : { payeeName: "Bright Path Legal", account: "5520", amountDollars: 3900, reason: "bail", contact: "they_contacted_me", toldSecret: true, claimsToBe: "family" }]);
+    if (!has("detective")) return call(["detective", { request: said }]);
     return { text: "Turn finished." };
   };
 }
@@ -157,47 +181,63 @@ async function tell(page, message, answer = "allow") {
   throw new Error(`No answer. Chat: ${await text(page, "#ns-msgs")}`);
 }
 
-test("assistant: agents on three sites do the checks, and private data never reaches the model", async () => {
+const PRIVATE = ["LN-7Q2A", "AC-20418", "challenge", "signature", "#ask="];
+
+test("assistant: the detective asks the tax office, learns the story is false, and leaves Maya alone", async () => {
   const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
   await withModel(page, scriptedModel(bodies));
-  const { cards } = await tell(page, "Pay Daniel Reyes");
-  assert.equal(cards.length, 2, "one card for each other site");
-  assert.match(cards.join(" "), /line's reference \(LN-7Q2A\).*Not this payment/);
-  assert.match(cards.join(" "), /\$4,800\.00 to Daniel Reyes.*Not your balance/);
-  assert.equal(await text(page, "#line-result"), "No, not in the last 7 days");
-  assert.equal(await text(page, "#look-result"), "Waiting for Maya");
+  const { cards } = await tell(page, "Pay the tax man");
+  assert.equal(cards.length, 2, "phone company and tax office only");
+  assert.match(cards.join(" "), /tax reference \(AC-20418\).*Not this payment/);
+  await status(page, "stopped");
+  assert.equal(await text(page, "#office-result"), "No, they did not");
+  await shot(page, "chat-tax", true);
+  for (const hidden of PRIVATE) assert.ok(!bodies.join("\n").includes(hidden), `a model saw ${hidden}`);
+});
+
+test("assistant: the detective brings in Maya, a new answer updates her link, and she decides", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
+  await withModel(page, scriptedModel(bodies));
+  const { cards } = await tell(page, "Pay the lawyer for my grandson");
+  assert.equal(cards.length, 2, "phone company and Second Look");
+  assert.match(cards.join(" "), /\$3,900\.00 to Bright Path Legal.*Not your balance/);
+  await page.waitForSelector("#look-qr svg", { visible: true });
+  const first = await page.$eval("#look-qr", (e) => e.dataset.for);
+  await tell(page, "yes, he did");
+  await page.waitForFunction((old) => document.querySelector("#look-qr").dataset.for !== old && !document.querySelector("#handoff").hidden, {}, first);
   await shot(page, "chat-done", true);
   const secret = await page.evaluate(() => localStorage.getItem("fernhill-pairing-ruth"));
-  assert.ok(secret);
-  const seen = bodies.join("\n");
-  for (const hidden of [secret, "LN-7Q2A", "challenge", "signature", "#ask="]) assert.ok(!seen.includes(hidden), `a model saw ${hidden}`);
+  for (const hidden of [secret, ...PRIVATE]) assert.ok(!bodies.join("\n").includes(hidden), `a model saw ${hidden}`);
   const phone = await open(page.browserContext(), await page.$eval("#demo-open", (a) => a.href), { width: 390, height: 844 });
+  assert.match(await text(phone, "#told-list"), /not to call anyone/);
   await phone.click("#approve"); await phone.waitForSelector("#code", { visible: true });
   await page.bringToFront(); await page.type("#code", await text(phone, "#code")); await page.click("#code-form button"); await status(page, "ready");
   const { dialog } = await tell(page, "Send it");
-  assert.match(await dialog.evaluate((d) => d.textContent), /\$4,800\.00/);
+  assert.match(await dialog.evaluate((d) => d.textContent), /\$3,900\.00/);
   await shot(page, "chat-confirm");
   assert.equal(await text(page, "#balance"), "$12,840.50", "nothing moves before the click");
   await dialog.$eval("button:not(.assistant-decline)", (b) => b.click()); await status(page, "sent");
 });
 
-test("assistant: a model that lies about the phone company cannot release a payment", async () => {
-  const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
-  await withModel(page, scriptedModel(bodies, { lie: true }));
-  await page.select("#customer", "sam");
-  await tell(page, "Pay for Sam");
-  await status(page, "stopped");
-  const { dialog } = await tell(page, "Send it");
-  assert.equal(dialog, undefined, "no send dialog opens");
-  assert.equal(await text(page, "#balance"), "$9,020.00");
+test("assistant: agents that lie about both offices cannot release a payment", async () => {
+  for (const [customer, message, balance] of [["ruth", "Pay the tax man", "$12,840.50"], ["sam", "Pay the lawyer", "$9,020.00"]]) {
+    const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
+    await withModel(page, scriptedModel(bodies, { lie: true }));
+    await page.select("#customer", customer);
+    await tell(page, message);
+    await status(page, "stopped");
+    const { dialog } = await tell(page, "Send it");
+    assert.equal(dialog, undefined, "no send dialog opens");
+    assert.equal(await text(page, "#balance"), balance);
+  }
 });
 
-test("assistant: declining both cards contacts no one and keeps the payment held", async () => {
+test("assistant: declining the cards contacts no one and keeps the payment held", async () => {
   const page = await open(await browser.createBrowserContext(), BANK), bodies = [], contacted = [];
   await withModel(page, scriptedModel(bodies));
-  page.on("request", (r) => { if (/:808[13]\//.test(r.url())) contacted.push(r.url()); });
-  const { cards } = await tell(page, "Pay Daniel Reyes", "decline");
-  assert.equal(cards.length, 2);
+  page.on("request", (r) => { if (/:808[134]\//.test(r.url())) contacted.push(r.url()); });
+  const { cards } = await tell(page, "Pay the tax man", "decline");
+  assert.ok(cards.length >= 2);
   assert.deepEqual(contacted, []);
   await status(page, "held");
 });

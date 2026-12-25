@@ -7,6 +7,7 @@ const { weigh, verdict } = await import(`${D}/bank/rules.js`);
 const code = await import(`${D}/bank/shared/payment-code.js`);
 const signed = await import(`${D}/bank/shared/signed-answer.js`);
 const { CARRIER_KEY } = await import(`${D}/bank/carrier-key.js`);
+const { checkContact } = await import(`${D}/office/records.js`);
 const { recentMove } = await import(`${D}/carrier/lines.js`);
 const { prepareLook, questionsFor } = await import(`${D}/second-look/look.js`);
 const LOOK = "http://localhost:8083";
@@ -62,7 +63,7 @@ test("stop closes the payment for good", async () => {
 });
 
 test("a code for a changed amount, account, name, reason or answer does not work", async () => {
-  for (const change of [{ cents: 480001 }, { cents: 2000 }, { account: "7742" }, { payee: "Daniel Reyez" }, { reason: "gift" }, { secret: false }, { contact: "not_sure" }, { id: "P-other" }]) {
+  for (const change of [{ cents: 480001 }, { cents: 2000 }, { account: "7742" }, { payee: "Daniel Reyez" }, { reason: "gift" }, { secret: false }, { contact: "not_sure" }, { id: "P-other" }, { claim: "bank" }, { flags: ["on_phone"] }]) {
     const { desk, now } = makeDesk();
     desk.startPayment(TAX); await checked(desk, now);
     assert.equal((await desk.enterCode(await read(desk, "approve", change))).ok, false, JSON.stringify(change));
@@ -168,5 +169,79 @@ test("questions match the story, and links with bad payments are refused", () =>
   assert.equal(questionsFor({ reason: "Computer virus" }).story, "Computer or account support");
   assert.equal(questionsFor({ reason: "new sofa" }).story, "Not a pattern we know");
   assert.match(questionsFor({ reason: "x", secret: true }).questions[0], /keep this quiet/);
-  for (const bad of [null, {}, [], { v: 1 }]) assert.equal(prepareLook(bad, LOOK).ok, false);
+  for (const bad of [null, {}, [], { v: 2 }]) assert.equal(prepareLook(bad, LOOK).ok, false);
+});
+
+const OFFICE = { ...TAX, claimsToBe: "tax_office" };
+
+test("the tax office's no stops the payment, even with an approval", async () => {
+  const { desk, now } = makeDesk();
+  desk.startPayment(OFFICE);
+  assert.deepEqual(desk.openChecks(), ["phone_check", "tax_office_check", "second_look_desk"]);
+  await desk.recordAnswers((await checkContact(desk.packets().contact_check, now.t)).sly_data);
+  assert.equal(desk.view().status, "stopped");
+  assert.deepEqual(desk.openChecks(), [], "nothing more is worth asking");
+  desk.payment.moved = false; desk.payment.decision = "approve";
+  assert.equal(desk.sendPayment(desk.payment.request.id).ok, false);
+});
+
+test("the tax office's yes does not release anything, and a missing answer keeps the hold", async () => {
+  const { desk, now } = makeDesk();
+  desk.customer = { ...desk.customer, taxRef: "AC-31175" };
+  desk.startPayment(OFFICE); await checked(desk, now);
+  await desk.enterCode(await read(desk, "approve"));
+  assert.equal(desk.view().status, "held");
+  assert.match(desk.view().text, /tax office's answer/);
+  desk.payment.decision = null;
+  await desk.recordAnswers((await checkContact(desk.packets().contact_check, now.t)).sly_data);
+  assert.equal(desk.view().status, "held");
+  await desk.enterCode(await read(desk, "approve"));
+  assert.equal(desk.view().status, "ready");
+});
+
+test("a customer who contacted the tax office first is not doubted", () => {
+  const { desk } = makeDesk();
+  desk.startPayment({ ...OFFICE, contact: "i_contacted_them", toldSecret: false });
+  assert.equal(desk.packets().contact_check, undefined);
+  assert.ok(!desk.openChecks().includes("tax_office_check"));
+});
+
+test("one partner's signed answer cannot pass for another's", async () => {
+  const { desk, now } = makeDesk();
+  desk.startPayment(OFFICE);
+  const line = (await recentMove(desk.packets().line_check, now.t)).sly_data.line_answer;
+  await desk.recordAnswers({ contact_answer: { person: "AC-20418", challenge: desk.payment.officeChallenge, contacted: true, checkedAt: now.t, signature: line.signature } });
+  assert.equal(desk.payment.contacted, null);
+  assert.notEqual(desk.packets().line_check.challenge, desk.packets().contact_check.challenge);
+});
+
+test("follow-up answers only add caution, and a yes or a claim cannot be taken back", () => {
+  const { desk } = makeDesk();
+  desk.startPayment({ payeeName: "Green Row Gardening", amountDollars: 60, contact: "i_contacted_them", toldSecret: false });
+  assert.equal(desk.view().status, "ready");
+  for (const id of ["on_phone", "coached", "remote"]) { const before = desk.payment.risk.points; desk.noteAnswer(id, "no"); assert.equal(desk.payment.risk.points, before); }
+  assert.equal(desk.noteAnswer("coached", "yes").status, "held");
+  assert.equal(desk.noteAnswer("coached", "no").status, "held");
+  assert.equal(desk.payment.answers.coached, "yes");
+  assert.equal(desk.noteClaim("bank").ok, true);
+  assert.equal(desk.noteClaim("unknown").ok, false);
+  assert.equal(desk.noteAnswer("release_it", "yes").ok, false);
+});
+
+test("a new warning cancels an earlier approval, its link and its code", async () => {
+  const { desk, now } = makeDesk();
+  desk.startPayment(TAX); await checked(desk, now);
+  const old = await read(desk, "approve");
+  await desk.enterCode(old);
+  assert.equal(desk.view().status, "ready");
+  assert.equal(desk.noteAnswer("remote", "yes").status, "held");
+  assert.equal(desk.payment.lookLink, "");
+  assert.equal((await desk.enterCode(old)).ok, false);
+});
+
+test("the detective reads outside sites, so it has no way to send, approve or start a payment", async () => {
+  const net = JSON.parse(await readFile(new URL(`${D}/bank/fernhill_savings.network.json`, import.meta.url), "utf8"));
+  const tools = Object.fromEntries(net.tools.map((t) => [t.name, t.tools || []]));
+  for (const banned of ["website_send_payment", "website_enter_code", "website_start_payment", "website_cancel_payment"]) assert.ok(!tools.detective.includes(banned), banned);
+  assert.deepEqual(net.tools.find((t) => t.name === "tax_office_check").allow.to_downstream.sly_data, ["contact_check"]);
 });

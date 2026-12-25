@@ -2,6 +2,7 @@
 // payment, and turns Approve or Stop into a code.
 import { cleanRequest, decisionCode, dollars, spokenCode, unpackLink } from "./shared/payment-code.js";
 import { questionsFor } from "./look.js";
+import { CLAIMS, QUESTIONS } from "./shared/story.js";
 
 const KEY = "second-look-pairings";
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,10 @@ function pair(value) {
 function ask(request, pairing) {
   $("amount").textContent = dollars(request.cents);
   $("who").textContent = `${pairing.first} wants to send this to ${request.payee}.`;
-  $("facts").replaceChildren(...[["Account", `ending ${request.account}`], ["Reason given", request.reason || "None"], ["Who made contact", { they_contacted_me: `They contacted ${pairing.first}`, i_contacted_them: `${pairing.first} contacted them`, not_sure: `${pairing.first} is not sure` }[request.contact]], ["Told to keep it quiet", request.secret ? "Yes" : "No"]].flatMap(([k, v]) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; return [dt, dd]; }));
+  $("facts").replaceChildren(...[["Account", `ending ${request.account}`], ["Reason given", request.reason || "None"], ["They say they are", CLAIMS[request.claim]], ["Who made contact", { they_contacted_me: `They contacted ${pairing.first}`, i_contacted_them: `${pairing.first} contacted them`, not_sure: `${pairing.first} is not sure` }[request.contact]], ["Told to keep it quiet", request.secret ? "Yes" : "No"]].flatMap(([k, v]) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; return [dt, dd]; }));
+  $("told").hidden = !request.flags.length;
+  $("told-title").textContent = `${pairing.first} also told the bank`;
+  $("told-list").replaceChildren(...request.flags.map((id) => { const li = document.createElement("li"); li.textContent = `${QUESTIONS[id].ask} Yes.`; return li; }));
   $("call").textContent = `Call ${pairing.first} first, and ask`;
   $("questions").replaceChildren(...questionsFor(request).questions.map((q) => { const li = document.createElement("li"); li.textContent = q; return li; }));
   const decide = async (decision) => {

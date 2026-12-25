@@ -5,7 +5,7 @@
       "name": "fernhill_savings",
       "front_man": "fernhill_assistant",
       "hocon": "./fernhill_savings.network.json",
-      "description": "Pay someone, have a worrying payment checked by the phone company and a person you trust, and hear why it was held.",
+      "description": "Pay someone, have a worrying payment looked into by a detective agent, and hear why it was held.",
       "tags": [
         "payments",
         "scam-prevention",
@@ -26,6 +26,7 @@
   },
   "allowed_peers": [
     "%%CARRIER%%",
+    "%%OFFICE%%",
     "%%LOOK%%"
   ],
   "peer_policy": {
@@ -76,6 +77,9 @@
     "agentTools": [
       "get_bank_state",
       "start_payment",
+      "get_case",
+      "note_answer",
+      "note_claim",
       "record_answers",
       "enter_code",
       "send_payment",

@@ -9,6 +9,7 @@ export const STORIES = {
   investment: { title: "An investment or online friend", words: /\b(invest(ment)?|crypto|bitcoin|trading|profit|online friend|dating|boyfriend|girlfriend)\b/i, ask: ["Have you met this person face to face?", "Have you ever taken money back out, not just seen it on a screen?"] },
   prize: { title: "A prize or job", words: /\b(prize|lottery|won|winner|sweepstakes|job|work from home|gift cards?)\b/i, ask: ["Why would you have to pay to get paid?", "Did you enter this contest or apply for this job?"] },
 };
+const CLAIM_STORY = { tax_office: "government", bank: "bank", support: "tech", family: "family", online_friend: "investment" };
 const ALWAYS = ["Who told you to send this, and how did they reach you?", "Is anyone on the phone with you right now?"];
 
 export function storyFor(reason) {
@@ -16,8 +17,8 @@ export function storyFor(reason) {
 }
 
 /** Questions for the trusted person, picked by fixed rules. */
-export function questionsFor({ reason = "", contact = "not_sure", secret = false } = {}) {
-  const story = storyFor(reason);
+export function questionsFor({ reason = "", contact = "not_sure", secret = false, claim = "unknown" } = {}) {
+  const story = CLAIM_STORY[claim] || storyFor(reason);
   const list = [...ALWAYS, ...(STORIES[story]?.ask || ["What happens if you wait until tomorrow?"])];
   if (secret) list.unshift("Who told you to keep this quiet, and why?");
   return { story: STORIES[story]?.title || "Not a pattern we know", questions: list.slice(0, 5), theyCalledFirst: contact === "they_contacted_me" };

@@ -1,9 +1,10 @@
-// Runs the two partner checks from the page's own button, with no AI model. It uses the
+// Runs the partner checks from the page's own button, with no AI model. It uses the
 // same bridges, the same private packets and the same checks as the assistant does.
 import { ActionBridgeClient } from "./runtime/action-transport.js";
 
 export const PARTNERS = {
   carrier: { label: "Larkline Mobile", origin: "%%CARRIER%%", action: "check_recent_move", packet: "line_check", answer: "line_answer" },
+  office: { label: "Alder County Tax Office", origin: "%%OFFICE%%", action: "check_contact", packet: "contact_check", answer: "contact_answer" },
   look: { label: "Second Look", origin: "%%LOOK%%", action: "prepare_second_look", packet: "payment_request", answer: "look_link" },
 };
 

@@ -3,19 +3,21 @@
 import { answerProblem } from "./shared/signed-answer.js";
 import { cleanRequest, dollars, newSecret, packLink, readCode } from "./shared/payment-code.js";
 import { CARRIER_KEY } from "./carrier-key.js";
-import { verdict, weigh } from "./rules.js";
+import { OFFICE_KEY } from "./office-key.js";
+import { CLAIMS, cleanFlags, questionIds, QUESTIONS } from "./shared/story.js";
+import { mustAskOffice, verdict, weigh } from "./rules.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const BANK_NAME = "Fernhill Savings";
 
 export const CUSTOMERS = {
   ruth: {
-    id: "ruth", name: "Ruth Ellery", first: "Ruth", balanceCents: 1284050, usualCents: 6500, line: "LN-7Q2A", phone: "ending 0142",
+    id: "ruth", name: "Ruth Ellery", first: "Ruth", balanceCents: 1284050, usualCents: 6500, line: "LN-7Q2A", taxRef: "AC-20418", phone: "ending 0142",
     trusted: { name: "Maya Ellery", first: "Maya", relation: "daughter" },
     payees: [{ name: "Green Row Gardening", account: "3306", lastCents: 6000 }, { name: "Hollis Dental", account: "9120", lastCents: 8500 }],
   },
   sam: {
-    id: "sam", name: "Sam Okafor", first: "Sam", balanceCents: 902000, usualCents: 12000, line: "LN-4K9D", phone: "ending 0177",
+    id: "sam", name: "Sam Okafor", first: "Sam", balanceCents: 902000, usualCents: 12000, line: "LN-4K9D", taxRef: "AC-31175", phone: "ending 0177",
     trusted: { name: "Ben Okafor", first: "Ben", relation: "brother" },
     payees: [{ name: "Tollgate Garage", account: "5518", lastCents: 14000 }],
   },
@@ -72,7 +74,7 @@ export class BankDesk {
     return this.payment?.lookLink ? `${this.pairingLink()}&${new URL(this.payment.lookLink).hash.slice(1)}` : "";
   }
 
-  startPayment({ payeeName, account, amountDollars, reason = "", contact, toldSecret }) {
+  startPayment({ payeeName, account, amountDollars, reason = "", contact, toldSecret, claimsToBe = "unknown" }) {
     if (this.payment && this.view().status === "held") return refuse("Another payment is already on hold. Cancel it first.");
     const payee = String(payeeName ?? "").trim().replace(/\s+/g, " ");
     if (!payee || payee.length > 80) return refuse("Enter who you are paying.", "payeeName");
@@ -84,28 +86,90 @@ export class BankDesk {
     if (cents > this.balances[this.customer.id]) return refuse(`That is more than your balance of ${dollars(this.balances[this.customer.id])}.`, "amountDollars");
     if (!["they_contacted_me", "i_contacted_them", "not_sure"].includes(contact)) return refuse("Say who contacted whom.", "contact");
     if (typeof toldSecret !== "boolean") return refuse("Say whether anyone told you to keep this quiet.", "toldSecret");
+    if (!Object.hasOwn(CLAIMS, claimsToBe)) return refuse("Say who they claim to be.", "claimsToBe");
     const why = String(reason).trim();
     if (why.length > 200) return refuse("Keep the reason under 200 characters.", "reason");
     // A saved name with a different account is a classic trick, so it counts as new.
     const newPayee = !known || known.account !== digits;
-    const risk = weigh({ cents, newPayee, usualCents: this.customer.usualCents, contact, secret: toldSecret });
     const id = `P-${newSecret().slice(0, 8).replace(/[-_]/g, "x")}`;
     this.payment = {
-      request: { v: 1, id, payee: known && !newPayee ? known.name : payee, account: digits, cents, reason: why, contact, secret: toldSecret, from: this.customer.name, bank: BANK_NAME, expires: this.now() + DAY },
-      risk, challenge: newSecret(), moved: null, lookLink: "", decision: null, wrongCodes: 0, notes: {}, done: null,
+      request: { v: 2, id, payee: known && !newPayee ? known.name : payee, account: digits, cents, reason: why, contact, secret: toldSecret, claim: claimsToBe, flags: [], from: this.customer.name, bank: BANK_NAME, expires: this.now() + DAY },
+      newPayee, answers: {}, challenge: newSecret(), officeChallenge: newSecret(), moved: null, contacted: null, lookLink: "", decision: null, wrongCodes: 0, notes: {}, done: null,
     };
+    this.reweigh();
     this.changed();
     return this.receipt();
   }
 
-  /** The two private packets for the partner sites. Each partner gets only its own. */
+  reweigh() {
+    const { request: r, newPayee } = this.payment;
+    this.payment.risk = weigh({ cents: r.cents, newPayee, usualCents: this.customer.usualCents, contact: r.contact, secret: r.secret, claim: r.claim, flags: r.flags });
+  }
+
+  /** New facts make a new request, so an earlier link, code or approval no longer fits. */
+  learn(change) {
+    const payment = this.payment;
+    payment.request = { ...payment.request, ...change };
+    payment.lookLink = "";
+    payment.decision = null;
+    this.reweigh();
+  }
+
+  isOpen() {
+    return !!this.payment && ["held", "ready"].includes(this.view().status);
+  }
+
+  /** Record a follow-up answer. A yes stays a yes, so no one can be talked out of one. */
+  noteAnswer(question, answer) {
+    if (!this.isOpen()) return refuse("There is no open payment to ask about.");
+    if (!Object.hasOwn(QUESTIONS, question)) return refuse("That is not one of the bank's questions.");
+    if (!["yes", "no", "not_sure"].includes(answer)) return refuse("The answer is yes, no or not_sure.");
+    if (this.payment.answers[question] !== "yes") {
+      this.payment.answers[question] = answer;
+      if (answer === "yes") this.learn({ flags: cleanFlags([...this.payment.request.flags, question]) });
+      this.changed();
+    }
+    return this.receipt();
+  }
+
+  /** Record who they claim to be. Once known it stays, so the check cannot be dodged. */
+  noteClaim(claim) {
+    if (!this.isOpen()) return refuse("There is no open payment to ask about.");
+    if (!Object.hasOwn(CLAIMS, claim)) return refuse("That is not one of the bank's choices.");
+    const now = this.payment.request.claim;
+    if (claim !== now && now !== "unknown") return refuse(`The customer already said: ${CLAIMS[now]}. To change it, cancel and start again.`);
+    if (claim !== now) { this.learn({ claim }); this.changed(); }
+    return this.receipt();
+  }
+
+  /** Up to three questions that fit the claim and have no answer yet. */
+  openQuestions() {
+    if (!this.isOpen()) return [];
+    return questionIds(this.payment.request.claim).filter((id) => !this.payment.answers[id]).map((id) => ({ id, ask: QUESTIONS[id].ask }));
+  }
+
+  asksOffice() {
+    return !!this.payment && mustAskOffice(this.payment.request);
+  }
+
+  /** Partner checks still worth making. Nothing is worth asking once a payment is stopped. */
+  openChecks() {
+    if (this.view().status !== "held") return [];
+    const { moved, contacted, lookLink, decision } = this.payment;
+    return [...(moved === null ? ["phone_check"] : []), ...(this.asksOffice() && contacted === null ? ["tax_office_check"] : []), ...(lookLink || decision ? [] : ["second_look_desk"])];
+  }
+
+  /** The private packets for the partner sites. Each partner gets only its own. */
   packets() {
     if (!this.payment || this.payment.done || !this.payment.risk.hold) return {};
-    return { payment_request: { ...this.payment.request }, line_check: { line: this.customer.line, challenge: this.payment.challenge } };
+    return {
+      payment_request: { ...this.payment.request }, line_check: { line: this.customer.line, challenge: this.payment.challenge },
+      ...(this.asksOffice() ? { contact_check: { person: this.customer.taxRef, challenge: this.payment.officeChallenge } } : {}),
+    };
   }
 
   /** Take what the partner sites sent back, and check it before believing it. */
-  async recordAnswers({ line_answer: line, look_link: link } = {}) {
+  async recordAnswers({ line_answer: line, look_link: link, contact_answer: contact } = {}) {
     const payment = this.payment;
     if (!payment || payment.done) return refuse("No payment is on hold.");
     if (line) {
@@ -113,6 +177,11 @@ export class BankDesk {
       payment.notes.line = problem;
       // A bad answer never changes a good one already recorded.
       if (!problem) payment.moved = line.moved;
+    }
+    if (contact) {
+      const problem = await answerProblem(OFFICE_KEY, contact, { person: this.customer.taxRef, challenge: payment.officeChallenge }, this.now(), "contact");
+      payment.notes.office = problem;
+      if (!problem) payment.contacted = contact.contacted;
     }
     if (link) {
       const prefix = `${this.secondLook}/person.html#ask=`;
@@ -176,7 +245,7 @@ export class BankDesk {
     if (!p) return { status: "empty", text: "No payment yet." };
     if (p.done === "sent") return { status: "sent", text: `Sent ${dollars(p.request.cents)} to ${p.request.payee}.` };
     if (p.done === "cancelled") return { status: "cancelled", text: "Cancelled. No money left your account." };
-    return verdict({ hold: p.risk.hold, moved: p.moved, decision: p.decision, locked: p.wrongCodes >= 5, expired: this.now() > p.request.expires });
+    return verdict({ hold: p.risk.hold, moved: p.moved, decision: p.decision, locked: p.wrongCodes >= 5, expired: this.now() > p.request.expires, askOffice: this.asksOffice(), contacted: p.contacted });
   }
 
   /** What the assistant may read about the payment. The link and secret stay out. */
@@ -188,18 +257,23 @@ export class BankDesk {
     let next = "Nothing more to do.";
     if (view.status === "ready") next = "Tell the customer it is ready, and send it only if they ask.";
     if (view.status === "held") {
-      const missing = [];
-      if (p.moved === null) missing.push("phone_check");
-      if (!p.lookLink) missing.push("second_look_desk");
-      next = missing.length ? `Ask ${missing.join(" and ")}, then call website_record_answers.`
+      next = this.openChecks().length ? "Have the detective look into it."
         : `Tell the customer to show ${trusted.first} the link or QR code on this page, then type the 8-digit code ${trusted.first} reads out.`;
     }
     return {
       ok: true, status: view.status, message: view.text, paymentId: p.request.id, payee: p.request.payee, accountEnding: p.request.account,
       amount: dollars(p.request.cents), whyHeld: p.risk.hold ? p.risk.signals.map((s) => s.text) : [],
       phoneCheck: p.moved === null ? (p.notes.line || "not checked yet") : p.moved ? "number moved to a new SIM in the last 7 days" : "number not moved recently",
+      theyClaimToBe: CLAIMS[p.request.claim],
+      ...(this.asksOffice() ? { taxOfficeCheck: p.contacted === null ? (p.notes.office || "not checked yet") : p.contacted ? "the tax office did contact the customer" : "the tax office did NOT contact the customer" } : {}),
       secondLook: p.decision ? `${trusted.first} said ${p.decision}` : p.lookLink ? `waiting for ${trusted.first}` : (p.notes.look || "not asked yet"), next,
     };
+  }
+
+  /** What the detective works from: the facts, what is still open and what it may ask. */
+  caseFile() {
+    if (!this.payment) return refuse("There is no payment to look into.");
+    return { ...this.receipt(), next: undefined, answers: { ...this.payment.answers }, openChecks: this.openChecks(), openQuestions: this.openQuestions() };
   }
 
   state() {
@@ -209,7 +283,7 @@ export class BankDesk {
       trustedPerson: `${c.trusted.name} (${c.trusted.relation})`, usualPayment: dollars(c.usualCents),
       savedPayees: c.payees.map((p) => ({ name: p.name, accountEnding: p.account, lastPaid: dollars(p.lastCents) })),
       payment: this.payment ? this.receipt() : null,
-      rules: { heldAt: "3 points", points: "new payee 1; $1,000 or more 2, or 5 times your usual 1; they contacted you 2, not sure 1; told to keep it quiet 3", simMoved: "always stops a held payment" },
+      rules: { heldAt: "3 points", points: "new payee 1; $1,000 or more 2, or 5 times your usual 1; they contacted you 2, not sure 1; told to keep it quiet 3; a caller who says they are the tax office 3; each worrying follow-up answer 2 or 3", simMoved: "always stops a held payment" },
     };
   }
 }

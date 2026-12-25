@@ -36,3 +36,6 @@ summary { cursor: pointer; font-weight: 650; padding: 12px 0; }
   .track .slip { transform: none; }
   .work { grid-template-columns: minmax(0, 1fr); gap: 40px; }
 }
+#ask-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#ask-list p { margin: 0; flex: 1 1 220px; }
+.yesno { display: flex; gap: 8px; } .yesno button { min-height: 44px; padding: 9px 18px; }

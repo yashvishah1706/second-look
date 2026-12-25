@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: %%LOCAL%%; frame-src 'self' %%FRAMES%%; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>Alder County Tax Office (demo)</title>
+    <meta name="description" content="A made-up tax office that tells a bank yes or no when asked if it really contacted someone.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="shared/base.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="agent-manifest" href="agent-manifest.json">
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="demo">Demo. Alder County and its tax office are made up.</p>
+    <header><strong class="brand">Alder County Tax Office</strong></header>
+    <main>
+      <h1>Did we really call you? Your bank can ask us.</h1>
+      <p class="lead">Scammers use our name because people are afraid of owing tax. So when a bank asks, “Did you contact this person?”, we answer yes or no.</p>
+      <div class="two">
+        <section aria-labelledby="do"><h2 id="do">What we do</h2><ul><li>Write to you first, by post.</li><li>Give you 30 days to answer.</li><li>Let you pay at our counter or on this site.</li></ul></section>
+        <section aria-labelledby="never"><h2 id="never">What we never do</h2><ul><li>Call to demand money today.</li><li>Threaten you with arrest.</li><li>Ask you to keep it secret.</li><li>Take gift cards, crypto or a transfer to a person.</li></ul></section>
+      </div>
+      <section aria-labelledby="records-title"><h2 id="records-title">What we know, and what the bank sees</h2>
+        <div class="scroll"><table><thead><tr><th scope="col">Demo taxpayer</th><th scope="col">Our record</th><th scope="col">The bank sees</th></tr></thead><tbody id="records"></tbody></table></div>
+        <p>The bank never learns what you owe or why we wrote. We sign each answer, so the bank can tell it came from us.</p>
+      </section>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask if a call was real</h2>
+      <p>It explains how we contact people, what to do after a suspicious call, and what a bank can learn from us.</p>
+      <p class="assistant-note">Your messages and this page's data go to the AI provider you choose. Everything here is made up, so please don't type real bank details.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+    </main>
+    <footer>See it in use at <a href="%%BANK%%/">Fernhill Savings</a>. <a href="%%REPO%%">See the code</a>.</footer>
+  </body>
+</html>

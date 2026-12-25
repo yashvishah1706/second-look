@@ -2,12 +2,14 @@
 import { BankDesk, CUSTOMERS } from "./desk.js";
 import { askPartner, PARTNERS } from "./partners.js";
 import { dollars } from "./shared/payment-code.js";
+import { CLAIMS } from "./shared/story.js";
 import qrcode from "./shared/qrcode.js";
 
 const EXAMPLES = {
-  tax: { customer: "ruth", payeeName: "Daniel Reyes", account: "7741", amountDollars: "4800", reason: "Man from the tax office says I owe a fine today", contact: "they_contacted_me", toldSecret: true },
-  garden: { customer: "ruth", payeeName: "Green Row Gardening", account: "3306", amountDollars: "60", reason: "Hedge trimming", contact: "i_contacted_them", toldSecret: false },
-  sim: { customer: "sam", payeeName: "Kestrel Holdings", account: "2093", amountDollars: "3200", reason: "New account for savings", contact: "not_sure", toldSecret: false },
+  tax: { customer: "ruth", payeeName: "Daniel Reyes", account: "7741", amountDollars: "4800", reason: "Man from the tax office says I owe a fine today", contact: "they_contacted_me", toldSecret: true, claimsToBe: "tax_office" },
+  family: { customer: "ruth", payeeName: "Bright Path Legal", account: "5520", amountDollars: "3900", reason: "Lawyer says my grandson had an accident and needs bail", contact: "they_contacted_me", toldSecret: true, claimsToBe: "family" },
+  garden: { customer: "ruth", payeeName: "Green Row Gardening", account: "3306", amountDollars: "60", reason: "Hedge trimming", contact: "i_contacted_them", toldSecret: false, claimsToBe: "business" },
+  sim: { customer: "sam", payeeName: "Kestrel Holdings", account: "2093", amountDollars: "3200", reason: "New account for savings", contact: "not_sure", toldSecret: false, claimsToBe: "unknown" },
 };
 
 export class App {
@@ -52,6 +54,7 @@ export class App {
     $("customer").value = example.customer;
     const form = $("pay").elements;
     for (const name of ["payeeName", "account", "amountDollars", "reason"]) form[name].value = example[name];
+    form.claimsToBe.value = example.claimsToBe;
     form.contact.value = example.contact;
     form.toldSecret.value = example.toldSecret ? "yes" : "no";
     App.say("");
@@ -64,11 +67,12 @@ export class App {
   /** What each partner gets, in plain words. Both consent cards use this. */
   static shared() {
     const { payment, customer } = App.desk;
-    if (!payment) return { carrier: "", look: "" };
+    if (!payment) return { carrier: "", office: "", look: "" };
     const { cents, payee, account } = payment.request;
     return {
       carrier: `Your line's reference (${customer.line}) and a one-time number. Not this payment.`,
-      look: `${dollars(cents)} to ${payee}, account ending ${account}, your name and your answers. Not your balance.`,
+      office: `Your tax reference (${customer.taxRef}) and a one-time number. Not this payment.`,
+      look: `${dollars(cents)} to ${payee}, account ending ${account}, your name and what you told us. Not your balance.`,
     };
   }
 
@@ -76,6 +80,9 @@ export class App {
     const { $, desk } = App;
     const share = App.shared();
     $("share-carrier").textContent = share.carrier;
+    $("share-office").textContent = share.office;
+    $("office-row").hidden = !desk.asksOffice();
+    $("look-when").hidden = !desk.asksOffice();
     $("share-look").textContent = share.look;
     $("consent").showModal();
   }
@@ -83,18 +90,21 @@ export class App {
   static async runChecks(event) {
     event.preventDefault();
     const { $, desk } = App;
-    const chosen = Object.keys(PARTNERS).filter((key) => $(`ok-${key}`).checked);
+    const chosen = Object.keys(PARTNERS).filter((key) => $(`ok-${key}`).checked && (key !== "office" || desk.asksOffice()));
     $("consent").close();
     const packets = desk.packets();
     const payment = desk.payment;
     $("check").disabled = true; $("check").textContent = "Asking…";
     const problems = [];
-    await Promise.all(chosen.map(async (key) => {
+    const askEach = (keys) => Promise.all(keys.map(async (key) => {
       try {
         const answer = await askPartner(PARTNERS[key], packets);
         if (desk.payment === payment) await desk.recordAnswers(answer);
       } catch (error) { problems.push(`${PARTNERS[key].label} did not answer. ${error.message}`); }
     }));
+    await askEach(chosen.filter((key) => key !== "look"));
+    // Ask for a person's time only when the facts have not settled it.
+    if (chosen.includes("look") && desk.payment === payment && desk.view().status === "held") await askEach(["look"]);
     $("check").disabled = false; $("check").textContent = "Run the checks";
     $("check-error").textContent = problems.join(" ");
     App.draw();
@@ -143,11 +153,31 @@ export class App {
     if (payment) {
       $("line-result").textContent = payment.notes.line || (payment.moved === null ? "Not asked yet" : payment.moved ? "Yes, in the last 7 days" : "No, not in the last 7 days");
       $("line-result").dataset.tone = payment.moved === null ? "" : payment.moved ? "bad" : "good";
-      $("look-result").textContent = payment.decision ? `${first} said ${payment.decision === "approve" ? "go ahead" : "stop"}` : payment.notes.look || (payment.lookLink ? `Waiting for ${first}` : "Not asked yet");
+      $("look-result").textContent = payment.decision ? `${first} said ${payment.decision === "approve" ? "go ahead" : "stop"}` : payment.notes.look || (payment.lookLink ? `Waiting for ${first}` : view.status === "stopped" ? "Not needed" : "Not asked yet");
       $("look-result").dataset.tone = payment.decision === "approve" ? "good" : payment.decision === "stop" ? "bad" : "";
     }
+    $("office-line").hidden = !desk.asksOffice();
+    if (payment) {
+      $("office-result").textContent = payment.notes.office || (payment.contacted === null ? "Not asked yet" : payment.contacted ? "Yes, they did" : "No, they did not");
+      $("office-result").dataset.tone = payment.contacted === null ? "" : payment.contacted ? "good" : "bad";
+    }
+    const questions = view.status === "held" ? desk.openQuestions() : [];
+    $("ask-more").hidden = !questions.length;
+    $("ask-list").replaceChildren(...questions.map(({ id, ask }) => {
+      const row = document.createElement("div"), text = document.createElement("p"), buttons = document.createElement("div");
+      row.setAttribute("role", "group"); row.setAttribute("aria-label", ask); row.dataset.question = id;
+      text.textContent = ask; buttons.className = "yesno";
+      for (const [answer, label] of [["yes", "Yes"], ["no", "No"]]) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "quiet"; button.dataset.answer = answer; button.textContent = label;
+        button.addEventListener("click", () => { desk.noteAnswer(id, answer); (document.querySelector("#ask-list button") || $("slip-title")).focus(); });
+        buttons.append(button);
+      }
+      row.append(text, buttons);
+      return row;
+    }));
     $("look-label").textContent = `What does ${first} say?`;
-    $("check").hidden = !held || (payment.moved !== null && !!payment.lookLink);
+    $("check").hidden = !desk.openChecks().length;
     const asking = held && !!payment.lookLink;
     $("handoff").hidden = !asking;
     if (asking) {
@@ -171,5 +201,6 @@ export class App {
 if (typeof window !== "undefined") {
   document.getElementById("customer").append(...Object.values(CUSTOMERS).map((c) => new Option(c.name, c.id)));
   document.getElementById("pairing").addEventListener("toggle", () => App.draw());
+  document.querySelector("[name=claimsToBe]").append(...Object.entries(CLAIMS).map(([id, label]) => new Option(label, id)));
   App.start();
 }

@@ -3,10 +3,11 @@ import { dollars } from "./shared/payment-code.js";
 import { mountAssistant } from "./shared/assistant-mount.js";
 
 if (typeof window !== "undefined") await mountAssistant({
-  greeting: "Tell me who you want to pay and why. If something looks off, I'll hold the payment, check with the phone company and set up a second look from someone you trust.",
+  greeting: "Tell me who you want to pay and why. If something looks off, I'll hold the payment, look into it and check the story with the people it's about.",
   consentNote: ({ peerLabel }) => {
     const share = App.shared();
     if (peerLabel === "Larkline Mobile") return `Sent privately with it: ${share.carrier}`;
+    if (peerLabel === "Alder County Tax Office") return `Sent privately with it: ${share.office}`;
     if (peerLabel === "Second Look") return `Sent privately with it: ${share.look}`;
     return "";
   },

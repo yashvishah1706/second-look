@@ -15,3 +15,4 @@ h1 { max-width: 19ch; }
 #stop { background: var(--bad); border-color: var(--bad); }
 .bigcode { font-size: clamp(3rem, 17vw, 4.4rem); font-weight: 800; line-height: 1; margin: 24px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 [data-decision=stop] .bigcode { color: var(--bad); }
+#told { margin-top: 24px; }

@@ -1,4 +1,4 @@
-# Hosts the three sites on Render as free static sites. If Render gives a site another
+# Hosts the four sites on Render as free static sites. If Render gives a site another
 # address, put the real one in sites.config.json and push again.
 services:
   - type: web
@@ -68,6 +68,33 @@ services:
         name: Access-Control-Allow-Origin
         value: "*"
       - path: /second_look.network.json
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /links.json
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /agent-mcp.json
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /.well-known/*
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /runtime/sandbox-worker.js
+        name: Content-Security-Policy
+        value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"
+  - type: web
+    runtime: static
+    name: alder-tax-office-demo
+    buildCommand: node build.mjs live
+    staticPublishPath: ./dist/live/office
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+    headers:
+      - path: /agent-manifest.json
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /alder_tax_office.network.json
         name: Access-Control-Allow-Origin
         value: "*"
       - path: /links.json

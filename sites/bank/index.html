@@ -38,6 +38,7 @@
           <p>Try one of these:</p>
           <div class="examples">
             <button type="button" class="quiet" data-example="tax">A caller says Ruth owes tax</button>
+            <button type="button" class="quiet" data-example="family">A caller says her grandson is in jail</button>
             <button type="button" class="quiet" data-example="garden">Ruth pays her gardener</button>
             <button type="button" class="quiet" data-example="sim">Sam's phone went dead</button>
           </div>
@@ -48,6 +49,7 @@
               <label>Amount in dollars <input name="amountDollars" inputmode="decimal" maxlength="12"></label>
             </div>
             <label>What is it for? <input name="reason" maxlength="200"></label>
+            <label>Who do they say they are? <select name="claimsToBe"></select></label>
             <label>Who made contact first?
               <select name="contact"><option value="not_sure">I'm not sure</option><option value="they_contacted_me">They contacted me</option><option value="i_contacted_them">I contacted them</option></select>
             </label>
@@ -64,9 +66,11 @@
         <section aria-labelledby="hold-title">
           <h2 id="hold-title">Before it goes</h2>
           <div id="why" hidden><h3>Why we held it</h3><ul id="signals"></ul></div>
+          <div id="ask-more" hidden><h3>A few more questions</h3><div id="ask-list"></div></div>
           <div id="checks" hidden>
             <dl class="answers">
               <div><dt>Did your number move to a new SIM?</dt><dd id="line-result"></dd></div>
+              <div id="office-line" hidden><dt>Did the tax office contact you?</dt><dd id="office-result"></dd></div>
               <div><dt id="look-label"></dt><dd id="look-result"></dd></div>
             </dl>
             <button id="check">Run the checks</button>
@@ -88,9 +92,10 @@
       </div>
 
       <dialog id="consent" aria-labelledby="consent-title"><form id="consent-form">
-        <h2 id="consent-title">Ask these two sites?</h2>
+        <h2 id="consent-title">Ask these sites?</h2>
         <label class="ask"><input type="checkbox" id="ok-carrier" checked><span><b>Larkline Mobile</b> (<span class="host">%%CARRIER_HOST%%</span>) gets:<br><span id="share-carrier"></span></span></label>
-        <label class="ask"><input type="checkbox" id="ok-look" checked><span><b>Second Look</b> (<span class="host">%%LOOK_HOST%%</span>) gets:<br><span id="share-look"></span></span></label>
+        <label class="ask" id="office-row"><input type="checkbox" id="ok-office" checked><span><b>Alder County Tax Office</b> (<span class="host">%%OFFICE_HOST%%</span>) gets:<br><span id="share-office"></span></span></label>
+        <label class="ask"><input type="checkbox" id="ok-look" checked><span><b>Second Look</b> (<span class="host">%%LOOK_HOST%%</span>) gets:<br><span id="share-look"></span><span id="look-when"> We ask only if the others don't settle it.</span></span></label>
         <div class="buttons"><button>Ask them</button><button type="button" id="consent-no" class="quiet">Don't ask</button></div>
       </form></dialog>
       <dialog id="send-dialog" aria-labelledby="send-title"><form method="dialog">
@@ -99,7 +104,7 @@
       </form></dialog>
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
       <h2 id="assistant-heading">Or ask the assistant</h2>
-      <p>It can start a payment, ask both sites and explain what happened. You confirm before any money moves.</p>
+      <p>A detective agent asks questions, chooses which sites to check with and shows what it found. It cannot send money. You confirm before any money moves.</p>
       <p class="assistant-note">Your messages and this page's data go to the AI provider you choose. Everything here is made up, so please don't type real bank details.</p>
       <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
       <div id="agent-app">
@@ -109,6 +114,6 @@
       </div>
     </section>
     </main>
-    <footer>Works with <a href="%%CARRIER%%/">Larkline Mobile</a> and <a href="%%LOOK%%/">Second Look</a>, each on its own site. <a href="%%REPO%%">See the code</a>.</footer>
+    <footer>Works with <a href="%%CARRIER%%/">Larkline Mobile</a>, <a href="%%OFFICE%%/">Alder County Tax Office</a> and <a href="%%LOOK%%/">Second Look</a>, each on its own site. <a href="%%REPO%%">See the code</a>.</footer>
   </body>
 </html>

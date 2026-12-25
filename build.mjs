@@ -1,4 +1,4 @@
-// Builds the three sites. Usage: node build.mjs [live|local] [--origins bank=URL,...]
+// Builds the four sites. Usage: node build.mjs [live|local] [--origins bank=URL,...]
 // Each site gets its own copy of shared/ and runtime/, and the real address of the others.
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -10,9 +10,10 @@ const config = JSON.parse(await readFile(path.join(root, "sites.config.json"), "
 const origins = config[target];
 if (!origins) throw new Error("Use live or local.");
 for (const url of Object.values(origins)) if (new URL(url).origin !== url) throw new Error(`Write ${url} as a bare origin, with no path.`);
-const NETWORKS = { bank: "fernhill_savings", carrier: "larkline_mobile", "second-look": "second_look" };
+const NETWORKS = { bank: "fernhill_savings", carrier: "larkline_mobile", "second-look": "second_look", office: "alder_tax_office" };
 const words = {
-  "%%BANK%%": origins.bank, "%%CARRIER%%": origins.carrier, "%%LOOK%%": origins["second-look"], "%%REPO%%": config.repo,
+  "%%BANK%%": origins.bank, "%%CARRIER%%": origins.carrier, "%%LOOK%%": origins["second-look"], "%%OFFICE%%": origins.office, "%%REPO%%": config.repo,
+  "%%OFFICE_HOST%%": new URL(origins.office).host,
   "%%CARRIER_HOST%%": new URL(origins.carrier).host, "%%LOOK_HOST%%": new URL(origins["second-look"]).host,
   // Local builds use http, so their policy allows it.
   "%%LOCAL%%": target === "local" ? "http:" : "", "%%FRAMES%%": target === "local" ? "http:" : Object.values(origins).join(" "),
