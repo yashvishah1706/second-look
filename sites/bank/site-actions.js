@@ -10,7 +10,7 @@ export function registerActions(actions) {
   const desk = App.desk;
   actions.register({
     name: "get_bank_state", effect: "read", inputSchema: none, slyData: { writes: PACKETS },
-    description: "Read the customer, balance, saved payees, the holding rules and the current payment with its next step. Changes nothing. Call it first in each turn: the customer can also use the page.",
+    description: "Read the customer, balance, saved payees, the holding rules and the current payment with its next step. Changes nothing. Call it when the customer asks about their payment, balance or the rules. Not needed before starting a payment.",
     execute: () => ({ ...desk.state(), sly_data: desk.packets() }),
   });
   actions.register({
@@ -49,14 +49,6 @@ export function registerActions(actions) {
     description: "Record who the other side says they are, when the customer has said and the case shows Not sure. It cannot be changed later.",
     inputSchema: { type: "object", additionalProperties: false, required: ["claim"], properties: { claim: { type: "string", enum: Object.keys(CLAIMS), description: "Who they say they are, from the customer." } } },
     execute: ({ claim }) => ({ ...desk.noteClaim(claim), openChecks: desk.openChecks(), sly_data: desk.packets() }),
-  });
-  actions.register({
-    name: "record_answers", effect: "write", inputSchema: none, slyData: { reads: ["line_answer", "contact_answer", "look_link"] },
-    description: "Check and record what the other sites sent back. Call it after the checks you asked for have answered, in a later step, never in the same reply. The bank's code reads their private answers itself. Returns the payment's status and next step.",
-    execute: async (_args, context) => {
-      const result = await desk.recordAnswers(context.slyData);
-      return result.ok ? { ...result, openChecks: desk.openChecks(), openQuestions: desk.openQuestions() } : result;
-    },
   });
   actions.register({
     name: "enter_code", effect: "write",

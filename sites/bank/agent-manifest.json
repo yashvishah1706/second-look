@@ -80,7 +80,6 @@
       "get_case",
       "note_answer",
       "note_claim",
-      "record_answers",
       "enter_code",
       "send_payment",
       "cancel_payment"

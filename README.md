@@ -26,18 +26,18 @@ Open http://127.0.0.1:8080. These paths need no AI key:
 - **A caller says Ruth owes tax.** Choose **Review the payment**, **Run the checks** and **Ask them**. The tax office says it never contacted her, and the payment stops.
 - **A caller says her grandson is in jail.** No office can check that story, so the bank turns to family. Answer the questions, run the checks, open Maya's phone in a new tab, decide, and type her 8 digits at the bank.
 
-To use the assistant, open **AI model settings** and choose **Connect with OpenRouter**. It uses a free model, which has a daily limit. One investigated payment takes about 15 to 17 model requests.
+To use the assistant, open **AI model settings** and choose **Connect with OpenRouter**. It uses a free model, which has a daily limit. One investigated payment takes about a dozen model requests or more.
 
 ## The agents
 
 | Agent | Job | What it cannot do |
 | --- | --- | --- |
 | Bank assistant | Talks with the customer and starts payments | Release a held payment |
-| **Detective** | Reads the case, chooses which sites to ask, records answers and picks the next question | Start, approve or send a payment: it has no such tool |
+| **Detective** | Reads the case, chooses which sites to ask, records what the customer says and picks the next question | Start, approve or send a payment: it has no such tool |
 | Phone, tax office and Second Look desks | Each asks one partner site one question | Pass on anything but its own named field |
 | One agent on each partner site | Answers for that site | See the payment, except at Second Look |
 
-The detective works in steps. It asks the sites that can test the caller's story, and brings in the trusted person only when those have not settled it.
+The detective works in steps. It asks the sites that can test the caller's story, and brings in the trusted person only when those have not settled it. The page checks and records each site's signed answer itself, so a result counts even if the AI stops early.
 
 ## What makes it safe
 
@@ -75,7 +75,7 @@ Any site may call the `second_look` network's `prepare_second_look` action. It s
 
 ```shell
 npm test                              # 21 tests of the rules, codes and signatures
-npm install && npm run test:browser   # 9 stories in Chrome, with a script as the AI model
+npm install && npm run test:browser   # 11 stories in Chrome, with a script as the AI model
 ```
 
 All four sites also pass the challenge's own check, `conformance/check_site.mjs`, run locally with a scripted model.

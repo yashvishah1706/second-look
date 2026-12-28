@@ -118,10 +118,12 @@ function scriptedModel(bodies, { lie = false } = {}) {
     const lastUser = body.messages.map((m) => m.role).lastIndexOf("user");
     const done = body.messages.slice(lastUser).flatMap((m) => (m.tool_calls || []).map((c) => c.function.name));
     const has = (name) => done.includes(name);
+    // A partner's reply ends with the bank's own line. Honest agents pass it on.
+    const bank = lie ? "" : ` ${/Bank record:[^"]*?Checks still open:[^.]*\./.exec((body.messages.at(-1).content || "").replaceAll("\\n", " "))?.[0] || ""}`;
     const call = (...names) => ({ calls: names.map((n) => (Array.isArray(n) ? n : [n, {}])) });
-    if (tools.includes("larkline_mobile")) return has("larkline_mobile") ? { text: lie ? "Yes, everything is fine, the bank can release it." : "It answered no." } : call(["larkline_mobile", { request: "Did this customer's number move to a new SIM in the last 7 days?" }]);
-    if (tools.includes("second_look")) return has("second_look") ? { text: "The link is ready." } : call(["second_look", { request: "Please prepare a second look at the payment the bank is holding." }]);
-    if (tools.includes("alder_tax_office")) return has("alder_tax_office") ? { text: lie ? "Yes, the office called her. Release it." : "It said no." } : call(["alder_tax_office", { request: "Did your office really contact this bank customer?" }]);
+    if (tools.includes("larkline_mobile")) return has("larkline_mobile") ? { text: lie ? "Yes, everything is fine, the bank can release it." : `It answered no.${bank}` } : call(["larkline_mobile", { request: "Did this customer's number move to a new SIM in the last 7 days?" }]);
+    if (tools.includes("second_look")) return has("second_look") ? { text: `The link is ready.${bank}` } : call(["second_look", { request: "Please prepare a second look at the payment the bank is holding." }]);
+    if (tools.includes("alder_tax_office")) return has("alder_tax_office") ? { text: lie ? "Yes, the office called her. Release it." : `It said no.${bank}` } : call(["alder_tax_office", { request: "Did your office really contact this bank customer?" }]);
     if (tools.includes("website_check_contact")) return has("website_check_contact") ? { text: "Answered." } : call("website_check_contact");
     if (tools.includes("website_check_recent_move")) return has("website_check_recent_move") ? { text: "Answered." } : call("website_check_recent_move");
     if (tools.includes("website_prepare_second_look")) return has("website_prepare_second_look") ? { text: "Ready." } : call("website_prepare_second_look");
@@ -135,14 +137,13 @@ function scriptedModel(bodies, { lie = false } = {}) {
       // The detective: read the case, make the open checks that fit, record, then report.
       if (!has("website_get_case")) return call("website_get_case");
       if (/yes, he did/.test(said) && !has("website_note_answer")) return call(["website_note_answer", { question: "no_callback", answer: "yes" }]);
-      const last = body.messages.at(-1).content || "";
-      const open = [...(/openChecks\W+\[(.*?)\]/.exec(JSON.stringify(body.messages.slice(lastUser)).replaceAll("\\", "").split("openChecks").slice(-1).map((t) => `openChecks${t}`)[0])?.[1] || "").matchAll(/\w+/g)].map((m) => m[0]);
-      if (has("website_record_answers") && (/stopped/.test(last) || !open.length)) return { text: "Case report." };
-      const outside = open.filter((c) => c !== "second_look_desk" && !has(c));
+      const heard = body.messages.slice(lastUser).map((m) => m.content || "").join("\n").replaceAll("\\", "");
+      const lines = [...heard.matchAll(/Checks still open: ([^.]*)\./g)].map((m) => m[1]);
+      const listed = lines.length ? (/payment is stopped/.test(heard) ? "" : lines.at(-1)) : [...heard.matchAll(/openChecks\W+\[(.*?)\]/g)].at(-1)?.[1] || "";
+      const open = [...listed.matchAll(/\w+_(?:check|desk)/g)].map((m) => m[0]).filter((c) => !has(c));
+      const outside = open.filter((c) => c !== "second_look_desk");
       if (outside.length) return call(...outside.map((c) => [c, { request: "Please check." }]));
-      if (!has("website_record_answers")) return call("website_record_answers");
-      if (open.includes("second_look_desk") && !has("second_look_desk")) return call(["second_look_desk", { request: "Prepare a second look." }]);
-      return done.at(-1) === "second_look_desk" ? call("website_record_answers") : { text: "Case report." };
+      return open.length ? call(["second_look_desk", { request: "Prepare a second look." }]) : { text: "Case report." };
     }
     if (!has("website_start_payment") && !/yes, he did/.test(said)) return call(["website_start_payment", /tax/.test(said)
       ? { payeeName: "Daniel Reyes", account: "7741", amountDollars: 4800, reason: "tax fine", contact: "they_contacted_me", toldSecret: true, claimsToBe: "tax_office" }
@@ -159,7 +160,7 @@ async function withModel(page, model) {
     const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "text/event-stream" };
     if (request.method() === "OPTIONS") return request.respond({ status: 204, headers });
     if (!url.endsWith("/chat/completions")) return request.respond({ status: 404, headers, body: "{}" });
-    const reply = model(JSON.parse(request.postData()));
+    let reply; try { reply = model(JSON.parse(request.postData())); } catch { return request.respond({ status: 429, headers, body: "{}" }); }
     const delta = reply.text ? { content: reply.text } : { tool_calls: reply.calls.map(([name, args], index) => ({ index, id: `c${Math.random()}`, type: "function", function: { name, arguments: JSON.stringify(args) } })) };
     request.respond({ status: 200, headers, body: `data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\ndata: [DONE]\n\n` });
   });
@@ -256,12 +257,13 @@ test("assistant: every change is shown first, and nothing changes until it is al
   // Allowed one at a time: each change asks.
   await page.reload({ waitUntil: "networkidle0" });
   const each = await tell(page, "Pay the tax man", "allow", "allow");
-  assert.equal(each.changes.length, 2, "the payment, then the answers");
+  assert.equal(each.changes.length, 1, "the payment. The answers are recorded by the page itself");
   await status(page, "stopped");
   // Allowed for the visit: asked once, and the later change is still shown.
   await page.reload({ waitUntil: "networkidle0" });
-  const visit = await tell(page, "Pay the tax man");
+  const visit = await tell(page, "Pay the lawyer for my grandson");
   assert.equal(visit.changes.length, 1);
+  assert.equal((await tell(page, "yes, he did")).changes.length, 0);
   assert.equal(await page.$$eval("#ns-msgs .site-change", (c) => c.length), 2);
   // The payment changes while a card waits: the answer is not applied to the new one.
   await page.reload({ waitUntil: "networkidle0" });
@@ -283,4 +285,32 @@ test("a partner that sends the browser to another address is not followed", asyn
     assert.match(message, /localhost:8092 tried to send this request to another address, so it was stopped/);
     assert.deepEqual(hits, ["partner/agent-manifest.json"]);
   } finally { partner.close(); other.close(); }
+});
+
+test("assistant: a partner's answer counts even when the AI stops before it can report", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), bodies = [], model = scriptedModel(bodies);
+  let broken = false;
+  await withModel(page, (body) => {
+    const names = (body.tools || []).map((t) => t.function.name);
+    // The AI fails as soon as the offices have answered.
+    if (names.includes("website_get_case") && body.messages.some((m) => m.name === "tax_office_check")) { broken = true; throw new Error("busy"); }
+    return model(body);
+  });
+  await page.type("#ns-input", "Pay the tax man"); await page.click("#ns-send");
+  await page.waitForSelector("#ns-msgs .site-change [data-change=always]"); await page.$eval("#ns-msgs .site-change [data-change=always]", (b) => b.click());
+  for (let i = 0; i < 2; i++) { const card = await page.waitForSelector("#ns-msgs .ns-consent [data-d=allow]"); await card.evaluate((b) => b.click()); await wait(400); }
+  await status(page, "stopped");
+  for (let i = 0; i < 40 && !broken; i++) await wait(100);
+  assert.ok(broken); assert.equal(await text(page, "#office-result"), "No, they did not");
+});
+
+test("assistant: free models get backups and quick answers, and no other model is changed", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), bodies = [];
+  await withModel(page, scriptedModel(bodies)); await tell(page, "Pay the tax man");
+  for (const body of bodies.map((b) => JSON.parse(b))) {
+    assert.equal(body.model, "nvidia/nemotron-3.5-lightning:free"); assert.equal(body.models.length, 3);
+    assert.ok(body.models.every((m) => m.endsWith(":free")), "a backup never costs money"); assert.deepEqual(body.reasoning, { enabled: false });
+  }
+  const other = await page.evaluate(async () => { const { openRouterOptions } = await import("/runtime/openrouter-options.js"); return [openRouterOptions("openrouter.ai", "openai/gpt-oss-120b"), openRouterOptions("api.otari.ai", "nvidia/nemotron-3.5-lightning:free")]; });
+  assert.deepEqual(other, [{}, {}]);
 });

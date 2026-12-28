@@ -1,6 +1,7 @@
 // llm.js — the LlmClient intrinsic: an OpenAI-compatible chat-completions client.
 // Changed by agentic-web. See README.md in this folder for what changed.
 
+import { openRouterOptions } from "./openrouter-options.js";
 import { assertModelForRouter, normalizeModelName } from "./model.js";
 import { ProviderError } from "./provider-error.js";
 import { ProviderHttpError } from "./provider-http-error.js";
@@ -91,6 +92,7 @@ export class LlmClient {
       model,
       messages,
       stream: true,
+      ...openRouterOptions(hostOf(this.baseUrl), model), // Second Look: see that file
     };
     if (tools && tools.length) {
       body.tools = tools;

@@ -2,7 +2,8 @@
 
 ## Changed by Second Look
 
-This copy differs from the agentic-web one in two ways, both to follow the spec more closely:
+This copy differs from the agentic-web one in three ways. The first two follow the spec more
+closely, and the third makes free models usable:
 
 - **Every change is shown first** (`runner.js`, `index.js`). The original asks only before
   `irreversible` actions. Here a `write` on the visitor's own page also goes to the page's
@@ -10,6 +11,11 @@ This copy differs from the agentic-web one in two ways, both to follow the spec 
 - **Redirects stop** (`remote.js`, used by `engine.js` and `sandbox.js`). The original
   follows a redirect when it loads a site's agent files. Here it stops with an error, so a
   partner cannot send the browser to a site the visitor was not asked about (spec 5).
+
+- **Free models answer faster and have backups** (`openrouter-options.js`, used by `llm.js`
+  and `openrouter-connect.js`). For three named free models on OpenRouter, a request turns
+  long reasoning off and lists the other two as fallbacks. Any other model or provider gets
+  the original request.
 
 The rest of this file is the original text. Where it says that undoable changes run
 without asking, the first point above applies instead.

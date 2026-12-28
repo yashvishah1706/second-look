@@ -5,6 +5,7 @@
 // OpenRouter account, so the visitor does not copy and paste one. Sites need no app
 // registration. The key is saved like a pasted key (byok.js).
 
+import { FREE_MODELS } from "./openrouter-options.js";
 import { loadByokStore, saveTabByokSetup, upsertByokProfile } from "./byok.js";
 
 /**
@@ -29,10 +30,11 @@ export class OpenRouterConnect {
   static ROUTER = "https://openrouter.ai/api/v1";
 
   /**
-   * The model a connected setup uses. It is free and makes tool calls, and its free
-   * provider does not train on prompts. The visitor can pick another one in the panel.
+   * The model a connected setup uses. Second Look: a faster free model that makes tool
+   * calls. Its free provider logs prompts to improve its products, and the page asks
+   * visitors not to type real details. The visitor can pick another one in the panel.
    */
-  static MODEL = "google/gemma-4-31b-it:free";
+  static MODEL = FREE_MODELS[0];
 
   /**
    * Every OpenRouter API key starts with this.

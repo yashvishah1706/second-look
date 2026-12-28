@@ -42,6 +42,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      if (AssistantMount.partnerAnswer) AssistantMount.watchPartners(booted.engine);
       // The chat grows with the page, so the page scrolls to show new messages.
       ChatFollow.start(document.querySelector("#agent-app"));
       const needsKey = AssistantMount.needsKey(booted.engine);
@@ -133,6 +134,33 @@ export class AssistantMount {
    * and ask: true for one that asks every time.
    */
   static CHANGES = {};
+
+  /**
+   * Set by a site that uses partners' private answers. It gets them as soon as they
+   * arrive and returns one line on what they changed.
+   */
+  static partnerAnswer = null;
+
+  /**
+   * Hand each partner's private answer to the page's own code when it arrives, without
+   * waiting for a model to do it. The visitor already agreed to contact that partner. The
+   * line the page returns is added to the partner's reply, so the agents know the result.
+   */
+  static watchPartners(engine) {
+    const resolve = engine.resolveRemote.bind(engine);
+    engine.resolveRemote = async (...args) => {
+      const session = await resolve(...args);
+      const invoke = session.invoke.bind(session);
+      session.invoke = async (...call) => {
+        const answer = await invoke(...call);
+        const note = await AssistantMount.partnerAnswer(answer.slyData || {});
+        if (!note) return answer;
+        const { result } = answer;
+        return { ...answer, result: typeof result === "string" ? `${result}\n${note}` : { ...result, text: `${result?.text || ""}\n${note}` } };
+      };
+      return session;
+    };
+  }
 
   /** Readable details of one change, as [label, value] pairs. Each site sets its own. */
   static changeDetails = (_action, args) => Object.entries(args);
@@ -365,10 +393,11 @@ export class AssistantMount {
 }
 
 /** Set this site's words, then boot the assistant. */
-export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote, changes = {}, changeDetails, changeTarget }) {
+export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote, changes = {}, changeDetails, changeTarget, partnerAnswer = null }) {
   AssistantMount.GREETING = greeting;
   AssistantMount.DIALOGS = dialogs;
   AssistantMount.CHANGES = changes;
+  AssistantMount.partnerAnswer = partnerAnswer;
   if (changeDetails) AssistantMount.changeDetails = changeDetails;
   if (changeTarget) AssistantMount.changeTarget = changeTarget;
   if (consentNote) AssistantMount.consentNote = consentNote;

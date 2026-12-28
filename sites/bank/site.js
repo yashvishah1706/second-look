@@ -29,11 +29,18 @@ if (typeof window !== "undefined") await mountAssistant({
   dialogs: {
     send_payment: { title: "Send this payment?", sentence: "Money leaves the account now and may be impossible to get back.", confirm: "Send the money", decline: "Don't send it" },
   },
+  // The desk checks each answer's signature before it believes it.
+  partnerAnswer: async (answers) => {
+    if (!answers.line_answer && !answers.contact_answer && !answers.look_link) return "";
+    const result = await App.desk.recordAnswers(answers);
+    if (!result.ok) return `Bank record: ${result.reason}`;
+    const open = App.desk.openChecks();
+    return `Bank record: the payment is ${result.status}. ${result.message} Checks still open: ${open.join(", ") || "none"}.`;
+  },
   changes: {
     start_payment: { title: "Put this payment on the page? No money moves yet." },
     note_answer: { title: "Add your answer to the case?" },
     note_claim: { title: "Note who they say they are?" },
-    record_answers: { title: "Add the other sites' answers to this payment?" },
     enter_code: { title: "Use this code for the payment?", ask: true },
     cancel_payment: { title: "Cancel the payment on the page?", ask: true },
   },
