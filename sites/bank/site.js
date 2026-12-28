@@ -1,10 +1,11 @@
 import { App } from "./app.js";
+import { Heard } from "./heard.js";
 import { dollars } from "./shared/payment-code.js";
 import { mountAssistant } from "./shared/assistant-mount.js";
 import { CLAIMS, QUESTIONS } from "./shared/story.js";
 
 // The assistant's changes in plain words. An argument not listed here still shows, by name.
-const LABELS = { payeeName: "Pay to", account: "Account ending", amountDollars: "Amount", reason: "For", contact: "Who contacted whom", claimsToBe: "They say they are", toldSecret: "Told to keep it quiet", question: "Question", answer: "Your answer", claim: "They say they are", code: "Code" };
+const LABELS = { payeeName: "Pay to", account: "Account ending", amountDollars: "Amount", reason: "For", contact: "Who contacted whom", claimsToBe: "They say they are", toldSecret: "Told to keep it quiet", question: "Question", answer: "Your answer", customerWords: "Your words", claim: "They say they are", code: "Code" };
 const CONTACT = { they_contacted_me: "They contacted you", i_contacted_them: "You contacted them", not_sure: "Not sure" };
 const ANSWERS = { yes: "Yes", no: "No", not_sure: "Not sure" };
 function inWords(key, value) {
@@ -29,6 +30,8 @@ if (typeof window !== "undefined") await mountAssistant({
   dialogs: {
     send_payment: { title: "Send this payment?", sentence: "Money leaves the account now and may be impossible to get back.", confirm: "Send the money", decline: "Don't send it" },
   },
+  record: () => App.desk.record(),
+  checkChange: (action, args) => (action === "note_answer" ? Heard.problem(args.customerWords, args.answer, App.desk.payment?.request.id) : ""),
   // The desk checks each answer's signature before it believes it.
   partnerAnswer: async (answers) => {
     if (!answers.line_answer && !answers.contact_answer && !answers.look_link) return "";

@@ -270,6 +270,24 @@ export class BankDesk {
     };
   }
 
+  /**
+   * The facts for the chat, written by the bank and not by a model.
+   *
+   * :return: key, which changes whenever a fact does, the text, and final: true when the
+   *   payment is stopped and there is nothing left to ask.
+   */
+  record() {
+    const p = this.payment;
+    const { status, text } = this.view();
+    if (!p || !["held", "stopped"].includes(status)) return { key: `${p?.request.id || ""} ${status}`, text: "", final: false };
+    const { trusted } = this.customer;
+    const lines = [`**${status === "held" ? "On hold" : "Stopped"}: ${dollars(p.request.cents)} to ${p.request.payee}.** ${text}`, "", "What was checked:"];
+    if (this.asksOffice()) lines.push(`- Tax office: ${p.contacted === null ? "no answer yet" : p.contacted ? "it did contact you" : "it did not contact you"}.`);
+    lines.push(`- Phone company: ${p.moved === null ? "not asked, or no answer" : p.moved ? "your number moved to a new SIM in the last 7 days" : "your number has not moved to a new SIM in the last 7 days"}.`);
+    if (p.decision || p.lookLink) lines.push(`- ${trusted.first}: ${p.decision === "stop" ? "said stop" : p.decision ? "approved it" : "has not answered yet"}.`);
+    return { key: JSON.stringify([p.request, status, p.moved, p.contacted, p.lookLink, p.decision]), text: lines.join("\n"), final: status === "stopped" };
+  }
+
   /** What the detective works from: the facts, what is still open and what it may ask. */
   caseFile() {
     if (!this.payment) return refuse("There is no payment to look into.");

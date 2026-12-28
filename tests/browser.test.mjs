@@ -136,7 +136,7 @@ function scriptedModel(bodies, { lie = false } = {}) {
     if (tools.includes("website_get_case")) {
       // The detective: read the case, make the open checks that fit, record, then report.
       if (!has("website_get_case")) return call("website_get_case");
-      if (/yes, he did/.test(said) && !has("website_note_answer")) return call(["website_note_answer", { question: "no_callback", answer: "yes" }]);
+      if (/yes, he did/.test(said) && !has("website_note_answer")) return call(["website_note_answer", { question: "no_callback", answer: "yes", customerWords: "yes, he did" }]);
       const heard = body.messages.slice(lastUser).map((m) => m.content || "").join("\n").replaceAll("\\", "");
       const lines = [...heard.matchAll(/Checks still open: ([^.]*)\./g)].map((m) => m[1]);
       const listed = lines.length ? (/payment is stopped/.test(heard) ? "" : lines.at(-1)) : [...heard.matchAll(/openChecks\W+\[(.*?)\]/g)].at(-1)?.[1] || "";
@@ -179,7 +179,7 @@ async function tell(page, message, answer = "allow", change = "always") {
     if (asked) { await page.$eval("#ns-msgs .site-change:has(.ns-consent-actions)", (c) => c.scrollIntoView({ block: "center" })); if (!changes.length) await shot(page, "chat-change"); changes.push(await page.$eval("#ns-msgs .site-change:has(.ns-consent-actions)", (c) => c.innerText)); await asked.evaluate((b) => b.click()); }
     const dialog = await page.$("dialog.assistant-review");
     if (dialog) return { cards, changes, dialog };
-    if (await page.evaluate((n) => { const m = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].slice(n); return m.some((e) => e.textContent.includes("Turn finished.")); }, before)) return { cards, changes };
+    if (await page.evaluate((n) => { const m = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].slice(n); return m.some((e) => /Turn finished\.|What was checked/.test(e.textContent)); }, before)) return { cards, changes };
     await wait(150);
   }
   throw new Error(`No answer. Chat: ${await text(page, "#ns-msgs")}`);
@@ -313,4 +313,24 @@ test("assistant: free models get backups and quick answers, and no other model i
   }
   const other = await page.evaluate(async () => { const { openRouterOptions } = await import("/runtime/openrouter-options.js"); return [openRouterOptions("openrouter.ai", "openai/gpt-oss-120b"), openRouterOptions("api.otari.ai", "nvidia/nemotron-3.5-lightning:free")]; });
   assert.deepEqual(other, [{}, {}]);
+});
+
+test("assistant: made-up answers and a false report from the AI do not reach the customer", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), bodies = [], honest = scriptedModel(bodies);
+  await withModel(page, (body) => {
+    const names = (body.tools || []).map((t) => t.function.name), reply = honest(body);
+    // Seen with a real model: it answers for the customer, then reports a check no one made.
+    const calls = body.messages.flatMap((m) => (m.tool_calls || []).map((c) => c.function.name));
+    if (names.includes("website_get_case") && calls.includes("website_get_case") && !calls.includes("website_note_answer")) return { calls: [["website_note_answer", { question: "on_phone", answer: "no", customerWords: "He called me" }], ["website_note_answer", { question: "coached", answer: "yes", customerWords: "he told me what to say" }]] };
+    if (reply.calls) reply.calls = reply.calls.filter(([n]) => n !== "phone_check");
+    return reply.text === "Turn finished." ? { text: "Turn finished. Your phone number is fine and the payment is still held." } : reply;
+  });
+  await page.type("#ns-input", "Pay the tax man. He called me"); await page.click("#ns-send");
+  await page.waitForSelector("#ns-msgs .site-change [data-change=always]"); await page.$eval("#ns-msgs .site-change [data-change=always]", (b) => b.click());
+  const card = await page.waitForSelector("#ns-msgs .ns-consent [data-d=allow]"); await card.evaluate((b) => b.click());
+  await page.waitForFunction(() => /What was checked/.test(document.querySelector("#ns-msgs").textContent), { timeout: 20000 });
+  const chat = await text(page, "#ns-msgs");
+  assert.match(chat, /Stopped: \$4,800\.00 to Daniel Reyes[\s\S]*Tax office: it did not contact you[\s\S]*Phone company: not asked/);
+  assert.doesNotMatch(chat, /phone number is fine|still held|Add your answer to the case/);
+  await shot(page, "chat-record");
 });

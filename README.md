@@ -47,6 +47,8 @@ The detective works in steps. It asks the sites that can test the caller's story
 - **Each site gets only what it needs.** The phone company and the tax office never see the payment. Second Look never sees the balance.
 - **The code fits one payment.** The trusted person's phone turns their answer and the exact payment into 8 digits (HMAC-SHA256). Change the amount, account, name, story or answers, and the code fails. Five wrong codes close the payment.
 - **No server.** The pairing secret is made at random and stays on the two devices.
+- **The facts come from code.** The bank writes what was checked and what it found. The AI's words come after, or not at all once a payment is stopped.
+- **No made-up answers.** An answer goes in the case only with words the customer really typed.
 - **Every change is shown first.** Before the assistant changes anything on the page, a card shows what and where. You can allow small changes for the visit. Using a code, cancelling and sending always ask.
 - **A partner cannot pass you on.** If a partner site redirects to another address, the request stops.
 - **You see what is shared.** Each consent card lists the private details that go with the question.
@@ -68,14 +70,14 @@ Any site may call the `second_look` network's `prepare_second_look` action. It s
 - Second Look cannot tell whether a payment is a scam. A person decides, and a person can be fooled.
 - The demo has no server, so the bank keeps its pairing secret in the customer's browser and the two offices' demo signing keys are in public code. Someone who controls that browser, or uses those keys, could forge an approval or an answer. Real ones must keep these on their own servers.
 - Anyone who scans the pairing code can answer. A real bank should set up pairing in person, or wait a day before a new pairing counts.
-- The detective has been tested with a script playing the AI. How well a real model chooses checks has not been measured.
+- With a real free model (Nemotron 3.5 Lightning, December 28, 2026), the detective asked the tax office and the payment stopped in about 13 seconds. The model also reported a check no one had made and filled in answers the customer never gave. So the page now writes the record of the checks itself, and an answer needs the customer's own words. How often a real model chooses the best check has not been measured.
 - The rule limits, such as $1,000, are examples and were not tuned on real fraud data.
 
 ## Tests
 
 ```shell
 npm test                              # 21 tests of the rules, codes and signatures
-npm install && npm run test:browser   # 11 stories in Chrome, with a script as the AI model
+npm install && npm run test:browser   # 12 stories in Chrome, with a script as the AI model
 ```
 
 All four sites also pass the challenge's own check, `conformance/check_site.mjs`, run locally with a scripted model.

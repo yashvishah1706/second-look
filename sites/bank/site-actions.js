@@ -1,6 +1,7 @@
 // The bank's functions, as actions its agents may call. Each wraps the same desk the
 // page's own buttons use.
 import { App } from "./app.js";
+import { Heard } from "./heard.js";
 import { CLAIMS, QUESTIONS } from "./shared/story.js";
 
 const PACKETS = ["payment_request", "line_check", "contact_check"];
@@ -30,6 +31,7 @@ export function registerActions(actions) {
     },
     execute: (args) => {
       const result = desk.startPayment(args);
+      if (result.ok) Heard.paymentStarted(result.paymentId);
       return result.ok ? { ...result, sly_data: desk.packets() } : result;
     },
   });
@@ -41,8 +43,12 @@ export function registerActions(actions) {
   actions.register({
     name: "note_answer", effect: "write", slyData: { writes: PACKETS },
     description: "Record the customer's own answer to one of the bank's follow-up questions. A yes adds caution and cannot be taken back. Record only what the customer said, never a guess.",
-    inputSchema: { type: "object", additionalProperties: false, required: ["question", "answer"], properties: { question: { type: "string", enum: Object.keys(QUESTIONS), description: Object.entries(QUESTIONS).map(([id, q]) => `${id}: ${q.ask}`).join(" ") }, answer: { type: "string", enum: ["yes", "no", "not_sure"], description: "What the customer answered." } } },
-    execute: ({ question, answer }) => ({ ...desk.noteAnswer(question, answer), openChecks: desk.openChecks(), sly_data: desk.packets() }),
+    inputSchema: { type: "object", additionalProperties: false, required: ["question", "answer", "customerWords"], properties: { question: { type: "string", enum: Object.keys(QUESTIONS), description: Object.entries(QUESTIONS).map(([id, q]) => `${id}: ${q.ask}`).join(" ") }, answer: { type: "string", enum: ["yes", "no", "not_sure"], description: "What the customer answered." }, customerWords: { type: "string", maxLength: 200, description: "The customer's exact words that give this answer, copied from their message." } } },
+    execute: ({ question, answer, customerWords }) => {
+      const problem = Heard.problem(customerWords, answer, desk.payment?.request.id);
+      if (problem) return { ok: false, reason: problem };
+      return { ...desk.noteAnswer(question, answer), openChecks: desk.openChecks(), sly_data: desk.packets() };
+    },
   });
   actions.register({
     name: "note_claim", effect: "write", slyData: { writes: PACKETS },

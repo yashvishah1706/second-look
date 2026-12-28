@@ -245,3 +245,14 @@ test("the detective reads outside sites, so it has no way to send, approve or st
   for (const banned of ["website_send_payment", "website_enter_code", "website_start_payment", "website_cancel_payment"]) assert.ok(!tools.detective.includes(banned), banned);
   assert.deepEqual(net.tools.find((t) => t.name === "tax_office_check").allow.to_downstream.sly_data, ["contact_check"]);
 });
+
+test("an answer needs the customer's own words, and a no needs a later message", async () => {
+  const { Heard } = await import("../dist/local/bank/heard.js");
+  const first = "Pay Daniel $4,800. He said not to tell anyone.";
+  Heard.start = { id: "P-1", count: 1 };
+  assert.match(Heard.problem("he is on the phone", "yes", "P-1", [first]), /not the customer's words/);
+  assert.match(Heard.problem("", "yes", "P-1", [first]), /not the customer's words/);
+  assert.equal(Heard.problem("said NOT to tell anyone", "yes", "P-1", [first]), "");
+  assert.match(Heard.problem("said not to tell anyone", "no", "P-1", [first]), /has not answered/);
+  assert.equal(Heard.problem("No, he hung up", "no", "P-1", [first, "no he hung up."]), "");
+});

@@ -43,6 +43,7 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       if (AssistantMount.partnerAnswer) AssistantMount.watchPartners(booted.engine);
+      if (AssistantMount.record) AssistantMount.addRecord(booted.engine);
       // The chat grows with the page, so the page scrolls to show new messages.
       ChatFollow.start(document.querySelector("#agent-app"));
       const needsKey = AssistantMount.needsKey(booted.engine);
@@ -162,6 +163,40 @@ export class AssistantMount {
     };
   }
 
+  /** Set by a site that keeps its own record: returns { key, text, final } in plain words. */
+  static record = null;
+
+  /**
+   * Put the page's own record in the chat whenever a message changed it. A model can
+   * misreport a check, so the facts come from code: first, above the model's words, and
+   * alone once the matter is settled. The chat history gets the same text, so the next
+   * message starts from the facts too.
+   */
+  static addRecord(engine) {
+    const run = engine.runTurn.bind(engine);
+    engine.runTurn = async (...args) => {
+      const before = AssistantMount.record().key;
+      let result;
+      try {
+        result = await run(...args);
+      } catch (error) {
+        const now = AssistantMount.record();
+        if (now.key !== before && now.text && error?.name !== "AbortError") throw new Error(`${error.message}\n\n${now.text.replaceAll("**", "")}`);
+        throw error;
+      }
+      const now = AssistantMount.record();
+      if (now.key === before || !now.text) return result;
+      result.text = now.final ? now.text : `${now.text}\n\n${result.text}`;
+      if (now.final) result.presentation = null;
+      const last = engine.history.at(-1);
+      if (last?.role === "assistant") last.content = result.text;
+      return result;
+    };
+  }
+
+  /** Return a reason when a change must not even be offered, such as made-up words. */
+  static checkChange = () => "";
+
   /** Readable details of one change, as [label, value] pairs. Each site sets its own. */
   static changeDetails = (_action, args) => Object.entries(args);
 
@@ -182,6 +217,8 @@ export class AssistantMount {
    */
   static async reviewChange(item) {
     const words = AssistantMount.CHANGES[item.action];
+    const problem = AssistantMount.checkChange(item.action, item.arguments);
+    if (problem) throw new Error(problem);
     const target = AssistantMount.changeTarget();
     const make = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
     const card = make("div", "ns-msg bot ns-consent site-change", "");
@@ -393,11 +430,13 @@ export class AssistantMount {
 }
 
 /** Set this site's words, then boot the assistant. */
-export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote, changes = {}, changeDetails, changeTarget, partnerAnswer = null }) {
+export async function mountAssistant({ greeting, dialogs = {}, reviewDetails, consentNote, changes = {}, changeDetails, changeTarget, checkChange, partnerAnswer = null, record = null }) {
   AssistantMount.GREETING = greeting;
   AssistantMount.DIALOGS = dialogs;
   AssistantMount.CHANGES = changes;
   AssistantMount.partnerAnswer = partnerAnswer;
+  AssistantMount.record = record;
+  if (checkChange) AssistantMount.checkChange = checkChange;
   if (changeDetails) AssistantMount.changeDetails = changeDetails;
   if (changeTarget) AssistantMount.changeTarget = changeTarget;
   if (consentNote) AssistantMount.consentNote = consentNote;
