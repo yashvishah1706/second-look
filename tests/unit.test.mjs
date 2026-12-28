@@ -12,7 +12,7 @@ const { recentMove } = await import(`${D}/carrier/lines.js`);
 const { prepareLook, questionsFor } = await import(`${D}/second-look/look.js`);
 const LOOK = "http://localhost:8083";
 
-const TAX = { payeeName: "Daniel Reyes", account: "7741", amountDollars: "4800", reason: "tax fine", contact: "they_contacted_me", toldSecret: true };
+const TAX = { payeeName: "Daniel Reyes", account: "7741", amountDollars: "4800", reason: "a fine", contact: "they_contacted_me", toldSecret: true };
 function makeDesk(now = { t: Date.now() }) {
   const store = new Map();
   const desk = new BankDesk({ storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, now: () => now.t, secondLook: LOOK });
@@ -255,4 +255,14 @@ test("an answer needs the customer's own words, and a no needs a later message",
   assert.equal(Heard.problem("said NOT to tell anyone", "yes", "P-1", [first]), "");
   assert.match(Heard.problem("said not to tell anyone", "no", "P-1", [first]), /has not answered/);
   assert.equal(Heard.problem("No, he hung up", "no", "P-1", [first, "no he hung up."]), "");
+});
+
+test("clear words set the claim when it was left out, and only ever add a check", async () => {
+  const { claimFrom } = await import("../dist/local/bank/shared/story.js");
+  assert.equal(claimFrom(undefined, "they_contacted_me", "He called me about a tax fine"), "tax_office");
+  assert.equal(claimFrom("unknown", "not_sure", "They say I owe back taxes"), "tax_office");
+  assert.equal(claimFrom("unknown", "they_contacted_me", "My grandson is in jail"), "family");
+  assert.equal(claimFrom("business", "they_contacted_me", "tax fine"), "business", "a stated claim stays");
+  assert.equal(claimFrom("unknown", "i_contacted_them", "my tax bill"), "unknown");
+  assert.equal(claimFrom("unknown", "they_contacted_me", "Tax accountant invoice"), "unknown");
 });

@@ -2,7 +2,7 @@ import { App } from "./app.js";
 import { Heard } from "./heard.js";
 import { dollars } from "./shared/payment-code.js";
 import { mountAssistant } from "./shared/assistant-mount.js";
-import { CLAIMS, QUESTIONS } from "./shared/story.js";
+import { CLAIMS, claimFrom, QUESTIONS } from "./shared/story.js";
 
 // The assistant's changes in plain words. An argument not listed here still shows, by name.
 const LABELS = { payeeName: "Pay to", account: "Account ending", amountDollars: "Amount", reason: "For", contact: "Who contacted whom", claimsToBe: "They say they are", toldSecret: "Told to keep it quiet", question: "Question", answer: "Your answer", customerWords: "Your words", claim: "They say they are", code: "Code" };
@@ -47,7 +47,11 @@ if (typeof window !== "undefined") await mountAssistant({
     enter_code: { title: "Use this code for the payment?", ask: true },
     cancel_payment: { title: "Cancel the payment on the page?", ask: true },
   },
-  changeDetails: (_action, args) => Object.entries(args).map(([key, value]) => [LABELS[key] || key, inWords(key, value)]),
+  changeDetails: (action, args) => {
+    // Show what the bank will really use, also when it takes the claim from the customer's words.
+    if (action === "start_payment") args = { ...args, claimsToBe: claimFrom(args.claimsToBe, args.contact, `${args.reason || ""}. ${Heard.messages().at(-1) || ""}`) };
+    return Object.entries(args).map(([key, value]) => [LABELS[key] || key, inWords(key, value)]);
+  },
   changeTarget: () => App.desk.payment?.request?.id,
   reviewDetails: (_action, args) => {
     const check = App.desk.checkSend(args.paymentId);

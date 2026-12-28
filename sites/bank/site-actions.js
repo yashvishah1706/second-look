@@ -30,7 +30,7 @@ export function registerActions(actions) {
       },
     },
     execute: (args) => {
-      const result = desk.startPayment(args);
+      const result = desk.startPayment({ ...args, said: Heard.messages().at(-1) });
       if (result.ok) Heard.paymentStarted(result.paymentId);
       return result.ok ? { ...result, sly_data: desk.packets() } : result;
     },

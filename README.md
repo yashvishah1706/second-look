@@ -77,7 +77,7 @@ Any site may call the `second_look` network's `prepare_second_look` action. It s
 
 ```shell
 npm test                              # 21 tests of the rules, codes and signatures
-npm install && npm run test:browser   # 12 stories in Chrome, with a script as the AI model
+npm install && npm run test:browser   # 13 stories in Chrome, with a script as the AI model
 ```
 
 All four sites also pass the challenge's own check, `conformance/check_site.mjs`, run locally with a scripted model.

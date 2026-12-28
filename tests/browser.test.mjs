@@ -334,3 +334,16 @@ test("assistant: made-up answers and a false report from the AI do not reach the
   assert.doesNotMatch(chat, /phone number is fine|still held|Add your answer to the case/);
   await shot(page, "chat-record");
 });
+
+test("assistant: a forgotten claim is taken from the customer's words, and undone checks are named", async () => {
+  const page = await open(await browser.createBrowserContext(), BANK), honest = scriptedModel([]);
+  await withModel(page, (body) => {
+    const reply = honest(body);
+    for (const call of reply.calls || []) if (call[0] === "website_start_payment") delete call[1].claimsToBe;
+    // It never sends the detective.
+    return reply.calls?.some(([n]) => n === "detective") ? { text: "Turn finished." } : reply;
+  });
+  const { changes } = await tell(page, "Pay Daniel Reyes. He called me about a tax fine");
+  assert.match(changes[0], /They say they are\s+Alder County Tax Office/);
+  assert.match(await text(page, "#ns-msgs"), /On hold[\s\S]*Tax office: no answer yet[\s\S]*Press Run the checks/);
+});

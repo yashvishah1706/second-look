@@ -4,7 +4,7 @@ import { answerProblem } from "./shared/signed-answer.js";
 import { cleanRequest, dollars, newSecret, packLink, readCode } from "./shared/payment-code.js";
 import { CARRIER_KEY } from "./carrier-key.js";
 import { OFFICE_KEY } from "./office-key.js";
-import { CLAIMS, cleanFlags, questionIds, QUESTIONS } from "./shared/story.js";
+import { CLAIMS, claimFrom, cleanFlags, questionIds, QUESTIONS } from "./shared/story.js";
 import { mustAskOffice, verdict, weigh } from "./rules.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -74,7 +74,8 @@ export class BankDesk {
     return this.payment?.lookLink ? `${this.pairingLink()}&${new URL(this.payment.lookLink).hash.slice(1)}` : "";
   }
 
-  startPayment({ payeeName, account, amountDollars, reason = "", contact, toldSecret, claimsToBe = "unknown" }) {
+  startPayment({ payeeName, account, amountDollars, reason = "", contact, toldSecret, claimsToBe: given = "unknown", said = "" }) {
+    const claimsToBe = claimFrom(given, contact, `${reason}. ${said}`);
     if (this.payment && this.view().status === "held") return refuse("Another payment is already on hold. Cancel it first.");
     const payee = String(payeeName ?? "").trim().replace(/\s+/g, " ");
     if (!payee || payee.length > 80) return refuse("Enter who you are paying.", "payeeName");
@@ -285,6 +286,8 @@ export class BankDesk {
     if (this.asksOffice()) lines.push(`- Tax office: ${p.contacted === null ? "no answer yet" : p.contacted ? "it did contact you" : "it did not contact you"}.`);
     lines.push(`- Phone company: ${p.moved === null ? "not asked, or no answer" : p.moved ? "your number moved to a new SIM in the last 7 days" : "your number has not moved to a new SIM in the last 7 days"}.`);
     if (p.decision || p.lookLink) lines.push(`- ${trusted.first}: ${p.decision === "stop" ? "said stop" : p.decision ? "approved it" : "has not answered yet"}.`);
+    const undone = status === "held" && this.openChecks().length > 0;
+    if (undone) lines.push("", "Some checks are still open. Press **Run the checks** higher on this page to finish them.");
     return { key: JSON.stringify([p.request, status, p.moved, p.contacted, p.lookLink, p.decision]), text: lines.join("\n"), final: status === "stopped" };
   }
 
